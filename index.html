@@ -2601,10 +2601,27 @@
       document.getElementById("multiModal").classList.add("open");
     }
 
+    let guestEnteredGame = false;
+
+    function enterOnlineGuestGame(conn) {
+      if (guestEnteredGame) return;
+      guestEnteredGame = true;
+      document.getElementById("multiModal").classList.remove("open");
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      startGame("multi");
+      state = "game";
+      const myName = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "Player 2";
+      p2Name = myName;
+      try { conn.send({ type: "hello", name: myName }); } catch (e) {}
+    }
+
     function setupConnHandlers(conn, role) {
       peerConn = conn;
       conn.on("data", data => {
         if (!data || typeof data !== "object") return;
+        if (role === "guest" && !guestEnteredGame) {
+          enterOnlineGuestGame(conn);
+        }
         if (data.type === "hello" && data.name) {
           if (role === "host") p2Name = String(data.name).slice(0, 16);
           else p1HostName = String(data.name).slice(0, 16);
@@ -2633,6 +2650,12 @@
         } else if (data.type === "emote" && data.text) {
           if (role === "host") { emote2Text = data.text; emote2Until = performance.now() + 2200; }
           else { emote1Text = data.text; emote1Until = performance.now() + 2200; }
+        }
+      });
+      conn.on("error", () => {
+        const st = document.getElementById("onlineStatus");
+        if (st && document.getElementById("multiModal").classList.contains("open")) {
+          st.textContent = "Connection error. Check room code or try again.";
         }
       });
       conn.on("close", () => {
@@ -2666,6 +2689,7 @@
       cleanupPeer();
       vsBot = false;
       document.getElementById("multiModal").classList.remove("open");
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       startGame("multi");
       state = "game";
     });
@@ -2688,17 +2712,21 @@
           onlineRole = "host";
           vsBot = false;
           setupConnHandlers(conn, "host");
-          conn.on("open", () => {
+          const launchHost = () => {
+            if (state === "game") return;
             const myName = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "Player 1";
             p1HostName = myName;
             document.getElementById("multiModal").classList.remove("open");
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
             startGame("multi");
             state = "game";
             try {
               conn.send({ type: "hello", name: myName });
               conn.send({ type: "state", snake, snake2, direction, direction2, redFood, yellowFood, score, score2, hp1, hp2, invuln1: false, invuln2: false, powerUp, selectedMap, obstacles, p1Name: myName, p2Name, gameOver: false, multiWinner: "" });
             } catch (e) {}
-          });
+          };
+          if (conn.open) launchHost();
+          else conn.on("open", launchHost);
         });
         peerObj.on("error", () => { st.textContent = "Connection error. Try again or use Local 2P."; });
       } catch (e) {
@@ -2709,6 +2737,7 @@
     document.getElementById("joinOnlineBtn").addEventListener("click", () => {
       const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
       if (!code) return;
+      guestEnteredGame = false;
       document.getElementById("multiChoiceView").style.display = "none";
       document.getElementById("multiWaitView").style.display = "block";
       document.getElementById("roomCodeDisplay").textContent = code;
@@ -2717,23 +2746,22 @@
         st.textContent = "Online service unavailable. Use Local 2P instead.";
         return;
       }
-      st.textContent = "Joining room...";
+      st.textContent = "Connecting to Host...";
       try {
         const peerCfg = { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] } };
         peerObj = new Peer(peerCfg);
         peerObj.on("open", () => {
-          const conn = peerObj.connect(code, { reliable: true });
+          const conn = peerObj.connect(code);
           onlineRole = "guest";
           vsBot = false;
           setupConnHandlers(conn, "guest");
-          conn.on("open", () => {
-            const myName = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "Player 2";
-            p2Name = myName;
-            try { conn.send({ type: "hello", name: myName }); } catch (e) {}
-            document.getElementById("multiModal").classList.remove("open");
-            startGame("multi");
-            state = "game";
-          });
+          if (conn.open) enterOnlineGuestGame(conn);
+          else conn.on("open", () => enterOnlineGuestGame(conn));
+          setTimeout(() => {
+            if (!guestEnteredGame && document.getElementById("multiModal").classList.contains("open")) {
+              st.textContent = "Still connecting... Check the room code or network.";
+            }
+          }, 8000);
         });
         peerObj.on("error", () => { st.textContent = "Room not found or connection failed."; });
       } catch (e) {
