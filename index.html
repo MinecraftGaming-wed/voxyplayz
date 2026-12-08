@@ -646,20 +646,25 @@
       writeStore(ACCOUNTS_KEY, JSON.stringify(accounts));
     }
 
-    function todayStr() {
-      const d = new Date();
-      return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-    }
+    const QUEST_RESET_MS = 4 * 60 * 60 * 1000;
 
     function ensureDailyQuests(acc) {
-      const t = todayStr();
-      if (acc.questDate !== t) {
-        acc.questDate = t;
+      const nowMs = Date.now();
+      if (!acc.questResetAt || nowMs >= acc.questResetAt) {
+        acc.questResetAt = nowMs + QUEST_RESET_MS;
         acc.dailyClaimed = false;
         acc.quests = { apples: 0, golden: 0, bestToday: 0 };
         acc.questClaimed = { apples: false, golden: false, bestToday: false };
         saveAccounts();
       }
+    }
+
+    function formatResetTimer(acc) {
+      const rem = Math.max(0, (acc.questResetAt || Date.now()) - Date.now());
+      const h = Math.floor(rem / 3600000);
+      const m = Math.floor((rem % 3600000) / 60000);
+      const s = Math.floor((rem % 60000) / 1000);
+      return `${h}h ${m < 10 ? "0" + m : m}m ${s < 10 ? "0" + s : s}s`;
     }
 
     function hasClaimableRewards() {
@@ -1557,17 +1562,21 @@
       ctx.font = "bold 34px Inter, Arial";
       ctx.textAlign = "center";
       ctx.fillStyle = COLORS.yellow;
-      ctx.fillText("DAILY & QUESTS", WIDTH / 2, 44);
+      ctx.fillText("4-HOUR QUESTS", WIDTH / 2, 36);
 
       const acc = currentUserKey && accounts[currentUserKey];
       if (!acc) return;
       ensureDailyQuests(acc);
+      ctx.font = "13px Inter, Arial";
+      ctx.fillStyle = COLORS.cyan;
+      ctx.textAlign = "center";
+      ctx.fillText(`Resets in: ${formatResetTimer(acc)}`, WIDTH / 2, 62);
 
       const cards = [
-        { id: "daily", title: "Daily Login Bonus", prog: acc.dailyClaimed ? "Claimed" : "Ready!", reward: 15, done: true, claimed: acc.dailyClaimed },
+        { id: "daily", title: "4-Hour Bonus", prog: acc.dailyClaimed ? "Claimed" : "Ready!", reward: 15, done: true, claimed: acc.dailyClaimed },
         { id: "apples", title: "Apple Hunter (Eat 10 Red Apples)", prog: `${Math.min(10, acc.quests.apples)} / 10`, reward: 10, done: acc.quests.apples >= 10, claimed: acc.questClaimed.apples },
         { id: "golden", title: "Golden Seeker (Eat 1 Golden Apple)", prog: `${Math.min(1, acc.quests.golden)} / 1`, reward: 15, done: acc.quests.golden >= 1, claimed: acc.questClaimed.golden },
-        { id: "bestToday", title: "High Flyer (Reach Score 25 Today)", prog: `${Math.min(25, acc.quests.bestToday)} / 25`, reward: 20, done: acc.quests.bestToday >= 25, claimed: acc.questClaimed.bestToday }
+        { id: "bestToday", title: "High Flyer (Reach Score 25)", prog: `${Math.min(25, acc.quests.bestToday)} / 25`, reward: 20, done: acc.quests.bestToday >= 25, claimed: acc.questClaimed.bestToday }
       ];
 
       cards.forEach((q, idx) => {
