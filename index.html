@@ -1,0 +1,2769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Snake Game - VoxyPlayZ Edition</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg1: #141a24;
+      --bg2: #202a3a;
+      --card: #242e3e;
+      --border: #505666;
+      --text: #ffffff;
+      --muted: #a5acb9;
+      --green: #00d250;
+      --yellow: #ffd700;
+      --blue: #2d76f0;
+      --cyan: #00cdeb;
+      --red: #eb1923;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1f2b3d, #0f141c);
+      color: var(--text);
+      font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .game-shell {
+      width: 100%;
+      max-width: 620px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    canvas {
+      width: 100%;
+      max-width: 600px;
+      aspect-ratio: 600 / 480;
+      border-radius: 16px;
+      border: 2px solid #354156;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+      background: #0e1117;
+      display: block;
+      touch-action: none;
+    }
+    .dpad {
+      display: none;
+      grid-template-columns: repeat(3, 58px);
+      grid-template-rows: repeat(2, 52px);
+      gap: 8px;
+      justify-content: center;
+    }
+    .dpad button {
+      background: #242e3e;
+      color: #fff;
+      border: 2px solid #505666;
+      border-radius: 12px;
+      font-size: 20px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .dpad button:active { transform: scale(0.92); background: #2d76f0; }
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+    body.xmas-theme {
+      background: radial-gradient(circle at top, #18362a, #09171e);
+    }
+    body.xmas-theme canvas {
+      border-color: #d4af37;
+    }
+    body.xmas-theme .modal {
+      background: #132a24;
+      border-color: #ffd700 !important;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72), 0 0 0 2px rgba(200, 30, 43, 0.4);
+    }
+    body.xmas-theme .modal-card-inner {
+      background: #0d1f1b !important;
+      border-color: #2c6b4f !important;
+    }
+    body.xmas-theme .btn-ui,
+    body.xmas-theme .btn-link,
+    body.xmas-theme .dpad button {
+      border-color: #ffd700;
+    }
+    body.xmas-theme .dpad button {
+      background: #132a24;
+    }
+    @media (max-width: 768px), (pointer: coarse) {
+      .dpad { display: grid; }
+      body { padding: 8px; }
+      .modal { padding: 16px; max-width: 94vw; }
+      .modal-actions { flex-wrap: wrap; }
+      .btn-link, .btn-ui { min-height: 44px; font-size: 14px; }
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 390px;
+      background: var(--card);
+      border: 2px solid #fff;
+      border-radius: 16px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+      animation: popIn 0.18s ease-out;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.88); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .modal h2 { margin: 0 0 8px; font-size: 22px; }
+    .modal p { margin: 6px 0 16px; color: var(--cyan); word-break: break-all; font-size: 15px; }
+    .modal input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 2px solid var(--cyan);
+      background: #0e1117;
+      color: #fff;
+      font-size: 18px;
+      text-align: center;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .modal .err { color: #ff4b5c; font-size: 13px; min-height: 18px; margin-bottom: 8px; }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    .btn-link, .btn-ui {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 2px solid #fff;
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s, filter 0.15s;
+    }
+    .btn-link:hover, .btn-ui:hover { transform: translateY(-2px); filter: brightness(1.12); }
+    .btn-red { background: var(--red); }
+    .btn-gray { background: #505666; }
+    .btn-green { background: #006e2d; }
+    .server-console {
+      display: none;
+      width: 100%;
+      max-width: 600px;
+      height: 480px;
+      background: #0b0e14;
+      border: 2px solid #00d250;
+      border-radius: 16px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .server-console.open { display: flex; }
+    .console-header {
+      background: #141a24;
+      border-bottom: 1px solid #2b3547;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .console-title { font-weight: 800; font-size: 16px; color: #ffd700; }
+    .console-meta { font-size: 13px; color: #00cdeb; font-weight: 700; }
+    .console-log {
+      flex: 1;
+      padding: 12px 14px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #d8dee9;
+      user-select: text;
+    }
+    .console-prompt {
+      display: flex;
+      align-items: center;
+      background: #111620;
+      border-top: 1px solid #2b3547;
+      padding: 10px 14px;
+      gap: 8px;
+    }
+    .console-prompt span {
+      color: #00d250;
+      font-family: monospace;
+      font-weight: bold;
+      font-size: 16px;
+    }
+    .console-prompt input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 14px;
+      user-select: text;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <canvas id="gameCanvas" width="600" height="480"></canvas>
+
+    <div id="adminConsolePanel" class="server-console">
+      <div class="console-header">
+        <div>
+          <div class="console-title">VOXYPLAYZ SERVER CONSOLE</div>
+          <div id="consolePlayerCount" class="console-meta">Players: 1</div>
+        </div>
+        <button id="adminBackBtn" class="btn-ui" style="flex: 0 0 auto; padding: 7px 14px; font-size: 13px; background: #2d76f0;">BACK TO LOBBY</button>
+      </div>
+      <div id="consoleLog" class="console-log"></div>
+      <div class="console-prompt">
+        <span>&gt;</span>
+        <input id="cmdInput" type="text" placeholder="Type /help and press Enter..." autocomplete="off" />
+      </div>
+    </div>
+
+    <div class="dpad" aria-label="Touch Controls">
+      <div></div>
+      <button id="btnUp" aria-label="Up">▲</button>
+      <div></div>
+      <button id="btnLeft" aria-label="Left">◀</button>
+      <button id="btnDown" aria-label="Down">▼</button>
+      <button id="btnRight" aria-label="Right">▶</button>
+    </div>
+    <div class="hint">1P: Arrow Keys / WASD / Swipe • 2P: P1 = WASD, P2 = Arrow Keys</div>
+  </div>
+
+  <!-- Login / Register Modal -->
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal" style="border-color: #00d250;">
+      <h2 style="color: #00d250; margin-bottom: 14px;">ACCOUNT LOGIN</h2>
+      <input id="authUser" type="text" maxlength="20" placeholder="Username" style="text-align: left; font-size: 15px; margin-bottom: 8px;" />
+      <input id="authPass" type="password" maxlength="24" placeholder="Password" style="text-align: left; font-size: 15px; margin-bottom: 6px;" />
+      <div id="authErr" class="err"></div>
+      <div class="modal-actions">
+        <button id="loginBtn" class="btn-ui btn-green">LOGIN</button>
+        <button id="registerBtn" class="btn-ui" style="background: #2d76f0;">REGISTER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Single Player Map Select Modal -->
+  <div id="mapModal" class="modal-backdrop">
+    <div class="modal" style="border-color: #2d76f0; max-width: 400px;">
+      <h2 style="color: #00cdeb; margin-bottom: 6px;">SINGLE PLAYER</h2>
+      <div class="modal-card-inner" style="background: #171e2a; border: 1px solid #3c4a63; border-radius: 12px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
+        <span style="font-weight: 800; font-size: 12px; color: #ffd700;">MODE:</span>
+        <div style="display: flex; gap: 6px;">
+          <button id="spSoloModeBtn" class="btn-ui" style="padding: 6px 12px; min-height: 32px; font-size: 12px; background: #2d76f0;">SOLO</button>
+          <button id="spBotModeBtn" class="btn-ui" style="padding: 6px 12px; min-height: 32px; font-size: 12px; background: #373e52;">VS AI BOT</button>
+        </div>
+      </div>
+      <p style="color: #a5acb9; font-size: 13px; margin-bottom: 10px;">Select an arena map to start</p>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button class="btn-ui sp-map-btn" data-map="Classic" style="background: #2d76f0;">CLASSIC — Open Arena</button>
+        <button class="btn-ui sp-map-btn" data-map="Portal" style="background: #8c4bdc;">PORTAL — Wrap-Around Edges</button>
+        <button class="btn-ui sp-map-btn" data-map="Maze" style="background: #006e2d;">MAZE — Inner Obstacle Walls</button>
+        <button class="btn-ui sp-map-btn" data-map="Christmas" style="background: #c81e2b; border-color: #ffd700;">CHRISTMAS — Snow &amp; Festive Trees</button>
+        <button id="mapCloseBtn" class="btn-ui btn-gray">BACK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multiplayer Modal (Online & Local) -->
+  <div id="multiModal" class="modal-backdrop">
+    <div class="modal" style="border-color: #8c4bdc; max-width: 440px; padding: 20px;">
+      <h2 style="color: #c88cff; margin-bottom: 4px; font-size: 24px;">MULTIPLAYER</h2>
+      <p style="color: #a5acb9; font-size: 13px; margin-bottom: 14px;">Choose how you want to play</p>
+
+      <div id="multiChoiceView" style="display: flex; flex-direction: column; gap: 10px; text-align: left;">
+        <!-- Map Selector -->
+        <div class="modal-card-inner" style="background: #171e2a; border: 1px solid #3c4a63; border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+          <span style="font-weight: 800; font-size: 13px; color: #ffd700;">ARENA MAP:</span>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn-ui multi-map-btn" data-map="Classic" style="padding: 6px 10px; min-height: 32px; font-size: 12px; background: #2d76f0;">Classic</button>
+            <button class="btn-ui multi-map-btn" data-map="Portal" style="padding: 6px 10px; min-height: 32px; font-size: 12px; background: #373e52;">Portal</button>
+            <button class="btn-ui multi-map-btn" data-map="Maze" style="padding: 6px 10px; min-height: 32px; font-size: 12px; background: #373e52;">Maze</button>
+            <button class="btn-ui multi-map-btn" data-map="Christmas" style="padding: 6px 10px; min-height: 32px; font-size: 12px; background: #373e52;">Xmas</button>
+          </div>
+        </div>
+
+        <!-- Online Card -->
+        <div class="modal-card-inner" style="background: #171e2a; border: 1px solid #3c4a63; border-radius: 12px; padding: 13px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <span style="font-weight: 800; font-size: 14px; color: #00cdeb;">ONLINE (PC / MOBILE)</span>
+            <span style="font-size: 11px; background: rgba(0,205,235,0.15); color: #00cdeb; padding: 2px 8px; border-radius: 99px; font-weight: 700;">ROOM CODE</span>
+          </div>
+          <p style="margin: 0 0 10px; font-size: 12px; color: #a5acb9;">Play from different PCs or phones over the internet.</p>
+          <button id="hostOnlineBtn" class="btn-ui" style="width: 100%; background: #8c4bdc; margin-bottom: 8px;">HOST ROOM</button>
+          <div style="display: flex; gap: 8px; width: 100%;">
+            <input id="joinCodeInput" type="text" maxlength="16" placeholder="Room Code (e.g. VOXY-1234)" style="margin: 0; font-size: 13px; text-transform: uppercase; text-align: left;" />
+            <button id="joinOnlineBtn" class="btn-ui" style="flex: 0 0 88px; background: #2d76f0;">JOIN</button>
+          </div>
+        </div>
+
+        <!-- Local Card -->
+        <div class="modal-card-inner" style="background: #171e2a; border: 1px solid #3c4a63; border-radius: 12px; padding: 13px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <span style="font-weight: 800; font-size: 14px; color: #00d250;">LOCAL (SAME DEVICE)</span>
+            <span style="font-size: 11px; background: rgba(0,210,80,0.15); color: #00d250; padding: 2px 8px; border-radius: 99px; font-weight: 700;">1 KEYBOARD</span>
+          </div>
+          <p style="margin: 0 0 10px; font-size: 12px; color: #a5acb9;">P1: WASD &nbsp;•&nbsp; P2: Arrow Keys</p>
+          <button id="local2pBtn" class="btn-ui btn-green" style="width: 100%;">PLAY LOCAL 2P</button>
+        </div>
+
+        <button id="multiCloseBtn" class="btn-ui btn-gray" style="width: 100%;">BACK</button>
+      </div>
+
+      <div id="multiWaitView" style="display: none;">
+        <p style="color: #ffd700; font-weight: 700; font-size: 15px; margin-bottom: 6px;">SHARE THIS ROOM CODE:</p>
+        <div id="roomCodeDisplay" style="background: #0e1117; border: 2px solid #00cdeb; border-radius: 10px; padding: 12px; font-family: monospace; font-size: 22px; font-weight: 800; color: #00cdeb; letter-spacing: 2px; user-select: text; margin-bottom: 10px;">...</div>
+        <div id="onlineStatus" style="color: #a5acb9; font-size: 13px; min-height: 20px; margin-bottom: 12px;">Connecting...</div>
+        <div class="modal-actions">
+          <button id="copyRoomBtn" class="btn-ui" style="background: #2d76f0;">COPY CODE</button>
+          <button id="cancelOnlineBtn" class="btn-ui btn-gray">CANCEL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+    <!-- YouTube Popup -->
+  <div id="ytModal" class="modal-backdrop">
+    <div class="modal">
+      <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 10px;">
+        <svg width="36" height="24" viewBox="0 0 36 24" aria-hidden="true">
+          <rect x="0" y="0" width="36" height="24" rx="6" fill="#eb1923" stroke="#ffffff" stroke-width="1.5"/>
+          <polygon points="14,7 14,17 24,12" fill="#ffffff"/>
+        </svg>
+        <h2 style="margin: 0;">VoxyPlayZ — YouTube Channel</h2>
+      </div>
+      <p id="ytUrlText" style="user-select: text; cursor: text;">https://www.youtube.com/@VoxyShortZ</p>
+      <div id="ytOpenHint" style="font-size: 12px; color: #a5acb9; min-height: 16px; margin-bottom: 8px;"></div>
+      <div class="modal-actions">
+        <a id="ytOpenLink" class="btn-link btn-red" href="https://www.youtube.com/@VoxyShortZ" target="_blank" rel="noopener noreferrer">OPEN LINK</a>
+        <button id="ytCopyBtn" class="btn-ui" style="background: #2d76f0;">COPY LINK</button>
+        <button id="ytCloseBtn" class="btn-ui btn-gray">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin PIN Popup -->
+  <div id="pinModal" class="modal-backdrop">
+    <div class="modal" style="border-color: #ffd700;">
+      <h2 style="color: #ffd700;">ADMIN ACCESS</h2>
+      <p style="color: #a5acb9; margin-bottom: 10px;">Enter PIN for VoxyPlayZ</p>
+      <input id="pinInput" type="password" maxlength="16" placeholder="Enter PIN..." />
+      <div id="pinErr" class="err"></div>
+      <div class="modal-actions">
+        <button id="pinUnlockBtn" class="btn-ui btn-green">UNLOCK</button>
+        <button id="pinCancelBtn" class="btn-ui btn-gray">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+
+
+  <script>
+    const WIDTH = 600, HEIGHT = 480, BLOCK = 20;
+    const CREATOR_NAME = "VoxyPlayZ";
+    const ADMIN_PIN = "voxy";
+    const OWNER_USER = "voxyplayz";
+    const ACCOUNTS_KEY = "voxy_snake_accounts_v1";
+    const SESSION_KEY = "voxy_snake_session_v1";
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const COLORS = {
+      black: "#0e1117", bgTop: "#141a24", bgBot: "#202a3a",
+      card: "#242e3e", cardHover: "#2d394c", green: "#00d250",
+      darkGreen: "#006e2d", red: "#ff3741", ytRed: "#eb1923",
+      yellow: "#ffd700", white: "#ffffff", gray: "#a5acb9",
+      darkGray: "#505666", blue: "#2d76f0", purple: "#8c4bdc",
+      cyan: "#00cdeb", orange: "#ff8c23", goldBtn: "#c38c0f"
+    };
+
+    const SPEED_VALUES = { Slow: 180, Normal: 100, Fast: 55 };
+
+    const SHOP_ITEMS = [
+      { id: "skin_classic", name: "Classic Green", category: "skin", price: 0, desc: "Default emerald snake", head: "#00d250", body: "#006e2d", accent: "#00d250" },
+      { id: "skin_ocean", name: "Ocean Blue", category: "skin", price: 30, desc: "Cool deep-sea cyan & blue skin", head: "#00c8f0", body: "#195fc3", accent: "#46d7ff" },
+      { id: "skin_sunset", name: "Sunset Flame", category: "skin", price: 75, desc: "Fiery orange & gold scales", head: "#ff9119", body: "#be3714", accent: "#ffd23c" },
+      { id: "skin_neon", name: "Neon Viper", category: "skin", price: 150, desc: "Electric purple & magenta glow", head: "#c84bff", body: "#6419a5", accent: "#eb82ff" },
+      { id: "perk_magnet", name: "Golden Rush", category: "perk", price: 200, desc: "Golden apples spawn every 20s instead of 30s" },
+      { id: "perk_lucky", name: "Lucky Apples", category: "perk", price: 350, desc: "25% chance for red apples to give +2 points" },
+      { id: "theme_cyber", name: "Cyber Grid Arena", category: "theme", price: 500, desc: "Futuristic neon grid arena background" },
+      { id: "perk_shield", name: "Second Chance Shield", category: "perk", price: 750, desc: "Survive 1 wall or self crash each game" },
+      { id: "skin_candy", name: "Candy Cane", category: "skin", price: 250, desc: "Festive red & white peppermint stripes", head: "#ff2a3c", body: "#ffffff", accent: "#ff2a3c" },
+      { id: "skin_dragon", name: "Golden Dragon", category: "skin", price: 1000, desc: "Legendary shimmering gold & white skin", head: "#ffdc28", body: "#c3870a", accent: "#fffab4" }
+    ];
+    const SHOP_VISIBLE = SHOP_ITEMS.filter(i => i.price > 0);
+    const ITEMS_PER_PAGE = 4;
+
+    let coins = 0;
+    let ownedItems = new Set(["skin_classic"]);
+    let equippedSkin = "skin_classic";
+    let equippedTheme = "theme_classic";
+    let activePerks = new Set();
+    let soundEnabled = true;
+    let musicEnabled = true;
+    let gridEnabled = true;
+    let particlesEnabled = true;
+    let speedLevel = "Normal";
+    const MAPS = ["Classic", "Portal", "Maze", "Christmas"];
+    let xmasTheme = true;
+    function syncXmasBody() {
+      document.body.classList.toggle("xmas-theme", xmasTheme);
+    }
+    syncXmasBody();
+    function themeCardBg(hovered = false) {
+      if (xmasTheme) return hovered ? "#1c3d34" : "#132a24";
+      return hovered ? COLORS.cardHover : COLORS.card;
+    }
+    function themeCardBorder(active = false) {
+      if (xmasTheme) return active ? COLORS.yellow : "#2c6b4f";
+      return active ? COLORS.blue : COLORS.darkGray;
+    }
+    const snowflakes = Array.from({ length: 42 }, () => ({
+      x: Math.random() * 600,
+      y: Math.random() * 480,
+      r: 1.5 + Math.random() * 2.3,
+      sp: 0.4 + Math.random() * 0.9,
+      drift: Math.random() * Math.PI * 2
+    }));
+    let selectedMap = "Classic";
+    let obstacles = [];
+    let powerUp = null;
+    let nextPowerUpAt = 0;
+    let freeze1Until = 0;
+    let freeze2Until = 0;
+    let boost1Until = 0;
+    let boost2Until = 0;
+    let lastMove2 = 0;
+    let shopPage = 0;
+    let godMode = false;
+    let adminMsg = "";
+
+    let state = "lobby";
+    let tutStartTime = performance.now();
+    let tutPaused = false;
+    let tutPausedAt = 0;
+    let mousePos = { x: -1, y: -1 };
+    let mouseDown = false;
+    let buttonAnim = {};
+    let hitAreas = [];
+
+    let gameMode = "single";
+    let snake = [];
+    let direction = { x: BLOCK, y: 0 };
+    let nextDirection = { x: BLOCK, y: 0 };
+    let score = 0;
+    let snake2 = [];
+    let direction2 = { x: -BLOCK, y: 0 };
+    let nextDirection2 = { x: -BLOCK, y: 0 };
+    let score2 = 0;
+    let hp1 = 3;
+    let hp2 = 3;
+    let invuln1Until = 0;
+    let invuln2Until = 0;
+    let p2Name = "Player 2";
+    let multiWinner = "";
+    let isPaused = false;
+    let vsBot = false;
+    let combo = 1;
+    let comboUntil = 0;
+    let emote1Text = "";
+    let emote1Until = 0;
+    let emote2Text = "";
+    let emote2Until = 0;
+    let onlineRole = null; // null | "host" | "guest"
+    let peerObj = null;
+    let peerConn = null;
+    let runCoins = 0;
+    let lastCoinMilestone = 0;
+    let redFood = null;
+    let yellowFood = null;
+    let nextBonus = 0;
+    let bonusExpire = null;
+    let shieldAvailable = false;
+    let statusBanner = "";
+    let statusBannerUntil = 0;
+    let gameOver = false;
+    let lastMove = 0;
+    let particles = [];
+    let floatingTexts = [];
+
+    // Web Audio Sound
+    let audioCtx = null;
+    let musicInterval = null;
+    let musicStep = 0;
+    const MELODY = [262, 330, 392, 523, 392, 330, 294, 349, 440, 349, 330, 294];
+
+    function startMusicLoop() {
+      if (musicInterval) return;
+      musicInterval = setInterval(() => {
+        if (!musicEnabled || !currentUserKey || state !== "game" || gameOver) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") return;
+          const t = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(MELODY[musicStep % MELODY.length], t);
+          gain.gain.setValueAtTime(0.035, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t);
+          osc.stop(t + 0.19);
+          musicStep++;
+        } catch (e) {}
+      }, 240);
+    }
+    startMusicLoop();
+    function playSound(type) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const t = audioCtx.currentTime;
+        if (type === "over") {
+          // Retro descending die / game-over sound
+          const notes = [
+            [360, 0.0, 0.14],
+            [270, 0.13, 0.14],
+            [180, 0.26, 0.28]
+          ];
+          notes.forEach(([freq, offset, dur]) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(freq, t + offset);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(70, freq * 0.65), t + offset + dur);
+            gain.gain.setValueAtTime(0.15, t + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + offset + dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t + offset);
+            osc.stop(t + offset + dur);
+          });
+          return;
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const map = { eat: [650, 0.11], bonus: [1000, 0.22], buy: [880, 0.14], click: [520, 0.06] };
+        const [freq, dur] = map[type] || [500, 0.1];
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.12, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + dur);
+      } catch (e) {}
+    }
+
+    let accounts = {};
+    let currentUserKey = null;
+
+    function writeStore(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
+      try { document.cookie = encodeURIComponent(key) + "=" + encodeURIComponent(val) + "; path=/; max-age=31536000; SameSite=Lax"; } catch (e) {}
+    }
+
+    function readStore(key) {
+      try {
+        const v = localStorage.getItem(key);
+        if (v !== null) return v;
+      } catch (e) {}
+      try {
+        const prefix = encodeURIComponent(key) + "=";
+        const found = document.cookie.split("; ").find(row => row.startsWith(prefix));
+        if (found) return decodeURIComponent(found.slice(prefix.length));
+      } catch (e) {}
+      return null;
+    }
+
+    function removeStore(key) {
+      try { localStorage.removeItem(key); } catch (e) {}
+      try { document.cookie = encodeURIComponent(key) + "=; path=/; max-age=0"; } catch (e) {}
+    }
+
+    function loadAccounts() {
+      try {
+        const raw = readStore(ACCOUNTS_KEY);
+        if (raw) accounts = JSON.parse(raw) || {};
+      } catch (e) { accounts = {}; }
+      if (!accounts[OWNER_USER]) {
+        accounts[OWNER_USER] = {
+          displayName: "VoxyPlayZ",
+          password: ADMIN_PIN,
+          role: "owner",
+          banned: false,
+          banReason: "",
+          coins: 0,
+          ownedItems: ["skin_classic"],
+          equippedSkin: "skin_classic",
+          equippedTheme: "theme_classic",
+          activePerks: [],
+          highScore: 0
+        };
+      }
+      accounts[OWNER_USER].role = "owner";
+      accounts[OWNER_USER].banned = false;
+      saveAccounts();
+    }
+
+    function saveAccounts() {
+      writeStore(ACCOUNTS_KEY, JSON.stringify(accounts));
+    }
+
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    }
+
+    function ensureDailyQuests(acc) {
+      const t = todayStr();
+      if (acc.questDate !== t) {
+        acc.questDate = t;
+        acc.dailyClaimed = false;
+        acc.quests = { apples: 0, golden: 0, bestToday: 0 };
+        acc.questClaimed = { apples: false, golden: false, bestToday: false };
+        saveAccounts();
+      }
+    }
+
+    function hasClaimableRewards() {
+      const acc = currentUserKey && accounts[currentUserKey];
+      if (!acc) return false;
+      ensureDailyQuests(acc);
+      if (!acc.dailyClaimed) return true;
+      if (acc.quests.apples >= 10 && !acc.questClaimed.apples) return true;
+      if (acc.quests.golden >= 1 && !acc.questClaimed.golden) return true;
+      if (acc.quests.bestToday >= 25 && !acc.questClaimed.bestToday) return true;
+      return false;
+    }
+
+    const BADGE_DEFS = [
+      { id: "first50", name: "First 50", desc: "Reach 50+ points in a game" },
+      { id: "shopaholic", name: "Shopaholic", desc: "Own 4 or more items in the Shop" },
+      { id: "winner", name: "Champion", desc: "Win a Multiplayer or VS Bot match" },
+      { id: "combo3", name: "Combo Master", desc: "Reach a x3 Apple Combo" }
+    ];
+
+    function unlockBadge(badgeId) {
+      const acc = currentUserKey && accounts[currentUserKey];
+      if (!acc) return;
+      if (!Array.isArray(acc.badges)) acc.badges = [];
+      if (!acc.badges.includes(badgeId)) {
+        acc.badges.push(badgeId);
+        saveAccounts();
+        const def = BADGE_DEFS.find(b => b.id === badgeId);
+        if (def) {
+          statusBanner = `BADGE: ${def.name.toUpperCase()}!`;
+          statusBannerUntil = performance.now() + 2400;
+          playSound("bonus");
+        }
+      }
+    }
+
+    function isOp() {
+      const acc = currentUserKey && accounts[currentUserKey];
+      return !!(acc && (acc.role === "owner" || acc.role === "op"));
+    }
+
+    function loadUserIntoGame(key) {
+      currentUserKey = key;
+      const acc = accounts[key];
+      coins = Number(acc.coins) || 0;
+      ownedItems = new Set(acc.ownedItems || ["skin_classic"]);
+      ownedItems.add("skin_classic");
+      equippedSkin = acc.equippedSkin || "skin_classic";
+      equippedTheme = acc.equippedTheme || "theme_classic";
+      activePerks = new Set(acc.activePerks || []);
+      ensureDailyQuests(acc);
+      writeStore(SESSION_KEY, key);
+    }
+
+    function saveProgress() {
+      if (!currentUserKey || !accounts[currentUserKey]) return;
+      const acc = accounts[currentUserKey];
+      acc.coins = coins;
+      acc.ownedItems = [...ownedItems];
+      acc.equippedSkin = equippedSkin;
+      acc.equippedTheme = equippedTheme;
+      acc.activePerks = [...activePerks];
+      if (score > (acc.highScore || 0)) acc.highScore = score;
+      saveAccounts();
+    }
+
+    function logoutUser() {
+      document.getElementById("adminConsolePanel").classList.remove("open");
+      canvas.style.display = "block";
+      saveProgress();
+      currentUserKey = null;
+      godMode = false;
+      state = "lobby";
+      removeStore(SESSION_KEY);
+      document.getElementById("authUser").value = "";
+      document.getElementById("authPass").value = "";
+      document.getElementById("authErr").textContent = "";
+      document.getElementById("authModal").classList.add("open");
+    }
+
+    loadAccounts();
+    const savedSess = readStore(SESSION_KEY);
+    if (savedSess && accounts[savedSess] && !accounts[savedSess].banned) {
+      loadUserIntoGame(savedSess);
+    } else {
+      document.getElementById("authModal").classList.add("open");
+    }
+
+    function getSkinColors() {
+      const s = SHOP_ITEMS.find(i => i.id === equippedSkin && i.category === "skin");
+      return s || SHOP_ITEMS[0];
+    }
+
+    function hexToRgb(hex) {
+      const n = parseInt(hex.slice(1), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    function lerpColor(hex1, hex2, t) {
+      t = Math.max(0, Math.min(1, t));
+      const [r1, g1, b1] = hexToRgb(hex1);
+      const [r2, g2, b2] = hexToRgb(hex2);
+      return `rgb(${Math.round(r1 + (r2 - r1) * t)},${Math.round(g1 + (g2 - g1) * t)},${Math.round(b1 + (b2 - b1) * t)})`;
+    }
+    function roundRect(x, y, w, h, r, fill, stroke, lineWidth = 2) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+    }
+
+    function drawButton(id, text, x, y, w, h, color, fontSpec = "bold 20px Inter, Arial", borderColor = COLORS.white, allowHover = true, onClick = null) {
+      const anim = buttonAnim[id] || (buttonAnim[id] = { hover: 0, press: 0 });
+      const hovered = allowHover && mousePos.x >= x && mousePos.x <= x + w && mousePos.y >= y && mousePos.y <= y + h;
+      const pressed = hovered && mouseDown;
+      anim.hover += ((hovered ? 1 : 0) - anim.hover) * 0.22;
+      anim.press += ((pressed ? 1 : 0) - anim.press) * 0.35;
+
+      const gx = 6 * anim.hover - 3 * anim.press;
+      const gy = 3 * anim.hover - 2 * anim.press;
+      const yo = -2 * anim.hover + 3 * anim.press;
+      const ax = x - gx / 2, ay = y + yo - gy / 2, aw = w + gx, ah = h + gy;
+      const shadowOff = Math.max(1, 4 + 2 * anim.hover - 3 * anim.press);
+
+      let baseCol = color;
+      let baseBorder = borderColor;
+      if (xmasTheme && color !== COLORS.darkGray && color !== "#505666") {
+        // Harmonize button colors with Christmas red, pine green & gold palette
+        if (color === COLORS.blue || color === "#1f6f8b") baseCol = "#0f7a3e";
+        else if (color === COLORS.purple || color === "#b83b5e") baseCol = "#c81e2b";
+        else if (color === COLORS.darkGreen) baseCol = "#135c36";
+        else if (color === "#4b5264" || color === "#3a475e" || color === "#373e52") baseCol = "#1d423a";
+        baseBorder = "#ffd700";
+      }
+
+      roundRect(ax, ay + shadowOff, aw, ah, 12, "#0a0e16", null);
+      let fill = lerpColor(baseCol, COLORS.white, 0.16 * anim.hover);
+      if (anim.press > 0.1) fill = lerpColor(baseCol, COLORS.black, 0.14 * anim.press);
+      roundRect(ax, ay, aw, ah, 12, fill, lerpColor(baseBorder, COLORS.white, 0.4 * anim.hover), 2);
+
+      // Top sheen
+      ctx.fillStyle = `rgba(255,255,255,${0.11 + 0.07 * anim.hover})`;
+      ctx.beginPath();
+      ctx.roundRect(ax + 4, ay + 3, aw - 8, ah / 2 - 3, 8);
+      ctx.fill();
+
+      // Festive snow trim on top edge when Christmas theme is active
+      if (xmasTheme && aw >= 70 && ah >= 28) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+        ctx.beginPath();
+        ctx.roundRect(ax + 6, ay - 1, aw - 12, 5, 3);
+        ctx.fill();
+      }
+
+      ctx.font = fontSpec;
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, ax + aw / 2, ay + ah / 2 + 1);
+
+      if (onClick && allowHover) hitAreas.push({ x, y, w, h, onClick });
+    }
+
+    function drawCoinIcon(cx, cy, r = 8) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.yellow;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#d29b00";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx - 2, cy - 2, Math.max(2, r / 3), 0, Math.PI * 2);
+      ctx.fillStyle = "#fff5a0";
+      ctx.fill();
+    }
+
+    function drawSnow() {
+      const t = performance.now() * 0.002;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+      snowflakes.forEach(s => {
+        s.y += s.sp;
+        s.x += Math.sin(t + s.drift) * 0.35;
+        if (s.y > HEIGHT) { s.y = -4; s.x = Math.random() * WIDTH; }
+        if (s.x < 0) s.x = WIDTH;
+        if (s.x > WIDTH) s.x = 0;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function drawMenuBg() {
+      const grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+      if (xmasTheme) {
+        grad.addColorStop(0, "#0b1e28");
+        grad.addColorStop(1, "#182c25");
+      } else {
+        grad.addColorStop(0, COLORS.bgTop);
+        grad.addColorStop(1, COLORS.bgBot);
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      ctx.strokeStyle = xmasTheme ? "#163336" : "#242e3e";
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < WIDTH; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, HEIGHT); ctx.stroke(); }
+      for (let gy = 0; gy < HEIGHT; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(WIDTH, gy); ctx.stroke(); }
+
+      if (xmasTheme) {
+        // Festive twinkling garland lights along the top
+        const now = performance.now() * 0.004;
+        const lightCols = ["#ff3741", "#ffd700", "#00d250", "#00cdeb"];
+        ctx.strokeStyle = "#1c4a35";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(WIDTH, 6); ctx.stroke();
+        for (let lx = 20; lx < WIDTH; lx += 36) {
+          const idx = Math.floor(lx / 36);
+          const col = lightCols[(idx + Math.floor(now)) % lightCols.length];
+          ctx.beginPath(); ctx.arc(lx, 10, 4, 0, Math.PI * 2);
+          ctx.fillStyle = col; ctx.fill();
+        }
+        drawSnow();
+      }
+    }
+
+    function drawYoutubeLogo(x, y, w, h) {
+      const anim = buttonAnim["yt_logo"] || (buttonAnim["yt_logo"] = { hover: 0 });
+      const hovered = mousePos.x >= x && mousePos.x <= x + w && mousePos.y >= y && mousePos.y <= y + h;
+      anim.hover += ((hovered ? 1 : 0) - anim.hover) * 0.25;
+      const g = 4 * anim.hover;
+      const ax = x - g / 2, ay = y - 2 * anim.hover - g / 2, aw = w + g, ah = h + g;
+
+      roundRect(ax, ay + 2, aw, ah, 6, "#0a0e16", null);
+      roundRect(ax, ay, aw, ah, 6, lerpColor(COLORS.ytRed, COLORS.white, 0.18 * anim.hover), lerpColor(COLORS.white, COLORS.yellow, 0.4 * anim.hover), 1.5);
+      const cx = ax + aw / 2, cy = ay + ah / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy - 5);
+      ctx.lineTo(cx - 4, cy + 5);
+      ctx.lineTo(cx + 6, cy);
+      ctx.closePath();
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      hitAreas.push({ x, y, w, h, onClick: () => document.getElementById("ytModal").classList.add("open") });
+    }
+
+    function buildObstacles() {
+      obstacles = [];
+      if (selectedMap === "Christmas") {
+        // Festive trees & gift boxes in 4 safe corners (center & spawn lanes stay open)
+        const spots = [
+          { x: 100, y: 100, kind: "tree" }, { x: 120, y: 100, kind: "gift" },
+          { x: 480, y: 100, kind: "tree" }, { x: 460, y: 100, kind: "gift" },
+          { x: 100, y: 360, kind: "tree" }, { x: 120, y: 360, kind: "gift" },
+          { x: 480, y: 360, kind: "tree" }, { x: 460, y: 360, kind: "gift" },
+          { x: 280, y: 100, kind: "tree" }, { x: 300, y: 380, kind: "tree" }
+        ];
+        spots.forEach(s => obstacles.push(s));
+        return;
+      }
+      if (selectedMap !== "Maze") return;
+      // 4 balanced quadrant L-pillars (keeps spawn lanes & center completely clear)
+      const pillars = [
+        [100, 100], [120, 100], [140, 100], [100, 120], [100, 140],
+        [480, 100], [460, 100], [440, 100], [480, 120], [480, 140],
+        [100, 380], [120, 380], [140, 380], [100, 360], [100, 340],
+        [480, 380], [460, 380], [440, 380], [480, 360], [480, 340]
+      ];
+      pillars.forEach(([x, y]) => obstacles.push({ x, y }));
+    }
+
+    function newFood(other) {
+      while (true) {
+        const pos = {
+          x: Math.floor(Math.random() * (WIDTH / BLOCK)) * BLOCK,
+          y: 40 + Math.floor(Math.random() * ((HEIGHT - 40) / BLOCK)) * BLOCK
+        };
+        const onSnake = snake.some(s => s.x === pos.x && s.y === pos.y) || snake2.some(s => s.x === pos.x && s.y === pos.y);
+        const onObs = obstacles.some(o => o.x === pos.x && o.y === pos.y);
+        const onOther = other && other.x === pos.x && other.y === pos.y;
+        if (!onSnake && !onObs && !onOther) return pos;
+      }
+    }
+
+    function getBonusInterval() {
+      return (ownedItems.has("perk_magnet") && activePerks.has("perk_magnet")) ? 20000 : 30000;
+    }
+
+    function startGame(selectedMode = "single") {
+      gameMode = selectedMode;
+      particles = [];
+      floatingTexts = [];
+      multiWinner = "";
+      if (gameMode === "multi") {
+        if (onlineRole === "guest") return;
+        snake = [{ x: 120, y: 220 }, { x: 100, y: 220 }, { x: 80, y: 220 }];
+        direction = { x: BLOCK, y: 0 };
+        nextDirection = { x: BLOCK, y: 0 };
+        snake2 = [{ x: 460, y: 220 }, { x: 480, y: 220 }, { x: 500, y: 220 }];
+        direction2 = { x: -BLOCK, y: 0 };
+        nextDirection2 = { x: -BLOCK, y: 0 };
+      } else {
+        snake = [{ x: 300, y: 220 }, { x: 280, y: 220 }, { x: 260, y: 220 }];
+        direction = { x: BLOCK, y: 0 };
+        nextDirection = { x: BLOCK, y: 0 };
+        snake2 = [];
+      }
+      score = 0;
+      score2 = 0;
+      isPaused = false;
+      combo = 1;
+      comboUntil = 0;
+      emote1Until = 0;
+      emote2Until = 0;
+      hp1 = 3;
+      hp2 = 3;
+      invuln1Until = 0;
+      invuln2Until = 0;
+      if (gameMode === "multi" && !onlineRole) p2Name = vsBot ? "VoxyBot [AI]" : "Player 2";
+      runCoins = 0;
+      lastCoinMilestone = 0;
+      buildObstacles();
+      powerUp = null;
+      nextPowerUpAt = performance.now() + 8000;
+      freeze1Until = 0;
+      freeze2Until = 0;
+      boost1Until = 0;
+      boost2Until = 0;
+      lastMove2 = performance.now();
+      redFood = newFood(null);
+      yellowFood = null;
+      const now = performance.now();
+      nextBonus = now + getBonusInterval();
+      bonusExpire = null;
+      shieldAvailable = ownedItems.has("perk_shield") && activePerks.has("perk_shield");
+      statusBanner = "";
+      statusBannerUntil = 0;
+      gameOver = false;
+      lastMove = now;
+    }
+
+    function spawnParticles(pos, color, count = 12) {
+      if (!particlesEnabled) return;
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 1.2 + Math.random() * 2.8;
+        particles.push({ x: pos.x + 10, y: pos.y + 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, size: 3 + Math.random() * 2.5, color });
+      }
+    }
+    function spawnFloat(pos, text, color) {
+      floatingTexts.push({ x: pos.x + 10, y: pos.y, text, color, life: 1 });
+    }
+
+    function awardCoins(pos) {
+      const m = Math.floor(score / 30);
+      if (m > lastCoinMilestone) {
+        const gained = (m - lastCoinMilestone) * 5;
+        lastCoinMilestone = m;
+        coins += gained;
+        runCoins += gained;
+        saveProgress();
+        statusBanner = `+${gained} COINS!`;
+        statusBannerUntil = performance.now() + 2000;
+        spawnFloat({ x: pos.x, y: pos.y - 18 }, `+${gained} COINS`, COLORS.yellow);
+      }
+    }
+
+    function isCollision(pos) {
+      if (selectedMap !== "Portal" && (pos.x < 0 || pos.x >= WIDTH || pos.y < 40 || pos.y >= HEIGHT)) return true;
+      if (obstacles.some(o => o.x === pos.x && o.y === pos.y)) return true;
+      for (let i = 1; i < snake.length; i++) {
+        if (snake[i].x === pos.x && snake[i].y === pos.y) return true;
+      }
+      return false;
+    }
+
+    function findSafeDir() {
+      const cands = [{ x: 0, y: -BLOCK }, { x: 0, y: BLOCK }, { x: -BLOCK, y: 0 }, { x: BLOCK, y: 0 }];
+      for (const c of cands) {
+        if (c.x === -direction.x && c.y === -direction.y) continue;
+        const nxt = { x: snake[0].x + c.x, y: snake[0].y + c.y };
+        if (!isCollision(nxt)) return c;
+      }
+      return null;
+    }
+
+    function moveSnake(now) {
+      const interval = getBonusInterval();
+      if (!yellowFood && now >= nextBonus) {
+        yellowFood = newFood(redFood);
+        bonusExpire = now + 20000;
+      }
+      if (yellowFood && now >= bonusExpire) {
+        yellowFood = null;
+        bonusExpire = null;
+        nextBonus = now + interval;
+      }
+
+      if (gameMode === "multi") {
+        if (vsBot && !onlineRole) {
+          const target = yellowFood || redFood;
+          const opts = [{ x: 0, y: -BLOCK }, { x: 0, y: BLOCK }, { x: -BLOCK, y: 0 }, { x: BLOCK, y: 0 }]
+            .filter(d => d.x !== -direction2.x || d.y !== -direction2.y);
+          const safeOpts = opts.filter(d => {
+            let nx = snake2[0].x + d.x, ny = snake2[0].y + d.y;
+            if (selectedMap === "Portal") {
+              nx = (nx + WIDTH) % WIDTH;
+              ny = 40 + ((ny - 40 + (HEIGHT - 40)) % (HEIGHT - 40));
+            } else if (nx < 0 || nx >= WIDTH || ny < 40 || ny >= HEIGHT) return false;
+            if (obstacles.some(o => o.x === nx && o.y === ny)) return false;
+            if (snake.some(s => s.x === nx && s.y === ny)) return false;
+            if (snake2.slice(1).some(s => s.x === nx && s.y === ny)) return false;
+            return true;
+          });
+          const pool = safeOpts.length > 0 ? safeOpts : opts;
+          pool.sort((a, b) => {
+            const da = Math.abs((snake2[0].x + a.x) - target.x) + Math.abs((snake2[0].y + a.y) - target.y);
+            const db = Math.abs((snake2[0].x + b.x) - target.x) + Math.abs((snake2[0].y + b.y) - target.y);
+            return da - db;
+          });
+          nextDirection2 = (pool.length > 1 && Math.random() < 0.06) ? pool[1] : pool[0];
+        }
+        direction = nextDirection;
+        direction2 = nextDirection2;
+        if (!powerUp && now >= nextPowerUpAt) {
+          const types = ["speed", "freeze", "heart"];
+          const p = newFood(redFood);
+          powerUp = { x: p.x, y: p.y, kind: types[Math.floor(Math.random() * types.length)] };
+        }
+
+        const f1 = now < freeze1Until;
+        const f2 = now < freeze2Until;
+        let h1 = f1 ? { ...snake[0] } : { x: snake[0].x + direction.x, y: snake[0].y + direction.y };
+        let h2 = f2 ? { ...snake2[0] } : { x: snake2[0].x + direction2.x, y: snake2[0].y + direction2.y };
+
+        if (selectedMap === "Portal") {
+          h1.x = (h1.x + WIDTH) % WIDTH;
+          h1.y = 40 + ((h1.y - 40 + (HEIGHT - 40)) % (HEIGHT - 40));
+          h2.x = (h2.x + WIDTH) % WIDTH;
+          h2.y = 40 + ((h2.y - 40 + (HEIGHT - 40)) % (HEIGHT - 40));
+        }
+
+        const inv1 = now < invuln1Until;
+        const inv2 = now < invuln2Until;
+        const hitWall1 = (selectedMap !== "Portal" && (h1.x < 0 || h1.x >= WIDTH || h1.y < 40 || h1.y >= HEIGHT)) || obstacles.some(o => o.x === h1.x && o.y === h1.y);
+        const hitWall2 = (selectedMap !== "Portal" && (h2.x < 0 || h2.x >= WIDTH || h2.y < 40 || h2.y >= HEIGHT)) || obstacles.some(o => o.x === h2.x && o.y === h2.y);
+        const hitBody1 = !inv1 && (snake.slice(1).some(s => s.x === h1.x && s.y === h1.y) || snake2.some(s => s.x === h1.x && s.y === h1.y));
+        const hitBody2 = !inv2 && (snake2.slice(1).some(s => s.x === h2.x && s.y === h2.y) || snake.some(s => s.x === h2.x && s.y === h2.y));
+        const headOn = !inv1 && !inv2 && (h1.x === h2.x && h1.y === h2.y);
+
+        const dmg1 = hitWall1 || hitBody1 || headOn;
+        const dmg2 = hitWall2 || hitBody2 || headOn;
+
+        if (dmg1) {
+          hp1 -= 1;
+          playSound("over");
+          spawnParticles(snake[0], COLORS.red, 14);
+          spawnFloat(snake[0], "-1 HP!", COLORS.red);
+          if (hp1 > 0) {
+            snake = [{ x: 120, y: 220 }, { x: 100, y: 220 }, { x: 80, y: 220 }];
+            direction = { x: BLOCK, y: 0 };
+            nextDirection = { x: BLOCK, y: 0 };
+            invuln1Until = now + 1500;
+          }
+        }
+        if (dmg2) {
+          hp2 -= 1;
+          playSound("over");
+          spawnParticles(snake2[0], "#ff55a5", 14);
+          spawnFloat(snake2[0], "-1 HP!", "#ff55a5");
+          if (hp2 > 0) {
+            snake2 = [{ x: 460, y: 220 }, { x: 480, y: 220 }, { x: 500, y: 220 }];
+            direction2 = { x: -BLOCK, y: 0 };
+            nextDirection2 = { x: -BLOCK, y: 0 };
+            invuln2Until = now + 1500;
+          }
+        }
+
+        if (hp1 <= 0 || hp2 <= 0) {
+          const p1Name = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "PLAYER 1";
+          if (hp1 <= 0 && hp2 <= 0) {
+            multiWinner = score > score2 ? `${p1Name} WINS!` : (score2 > score ? `${p2Name} WINS!` : "IT'S A DRAW!");
+          } else if (hp1 <= 0) {
+            multiWinner = `${p2Name} WINS!`;
+          } else {
+            multiWinner = `${p1Name} WINS!`;
+            unlockBadge("winner");
+          }
+          gameOver = true;
+          if (onlineRole === "host" && peerConn && peerConn.open) {
+            try { peerConn.send({ type: "state", snake, snake2, direction, direction2, redFood, yellowFood, score, score2, hp1, hp2, invuln1: now < invuln1Until, invuln2: now < invuln2Until, p1Name, p2Name, gameOver, multiWinner }); } catch (e) {}
+          }
+          return;
+        }
+
+        if (!f1) snake.unshift(h1);
+        if (!f2) snake2.unshift(h2);
+
+        const applyPowerUp = (who, pos) => {
+          if (!powerUp || pos.x !== powerUp.x || pos.y !== powerUp.y) return;
+          playSound("bonus");
+          spawnParticles(pos, COLORS.cyan, 16);
+          if (powerUp.kind === "speed") {
+            if (who === 1) boost1Until = now + 4000; else boost2Until = now + 4000;
+            spawnFloat(pos, "SPEED BOOST!", COLORS.cyan);
+          } else if (powerUp.kind === "freeze") {
+            if (who === 1) freeze2Until = now + 2500; else freeze1Until = now + 2500;
+            spawnFloat(pos, "FREEZE!", "#66d9ff");
+          } else if (powerUp.kind === "heart") {
+            if (who === 1) hp1 = Math.min(3, hp1 + 1); else hp2 = Math.min(3, hp2 + 1);
+            spawnFloat(pos, "+1 HP!", COLORS.red);
+          }
+          powerUp = null;
+          nextPowerUpAt = now + 10000;
+        };
+        applyPowerUp(1, h1);
+        applyPowerUp(2, h2);
+
+        if (h1.x === redFood.x && h1.y === redFood.y) {
+          score += 1; playSound("eat");
+          spawnParticles(h1, COLORS.red, 12);
+          spawnFloat(h1, "P1 +1", "#fff");
+          redFood = newFood(yellowFood);
+        } else if (yellowFood && h1.x === yellowFood.x && h1.y === yellowFood.y) {
+          score += 5; playSound("bonus");
+          spawnParticles(h1, COLORS.yellow, 20);
+          spawnFloat(h1, "P1 +5!", COLORS.yellow);
+          yellowFood = null; bonusExpire = null; nextBonus = now + interval;
+        } else if (!f1) {
+          snake.pop();
+        }
+
+        if (h2.x === redFood.x && h2.y === redFood.y) {
+          score2 += 1; playSound("eat");
+          spawnParticles(h2, COLORS.red, 12);
+          spawnFloat(h2, "P2 +1", "#ff66b2");
+          redFood = newFood(yellowFood);
+        } else if (yellowFood && h2.x === yellowFood.x && h2.y === yellowFood.y) {
+          score2 += 5; playSound("bonus");
+          spawnParticles(h2, COLORS.yellow, 20);
+          spawnFloat(h2, "P2 +5!", COLORS.yellow);
+          yellowFood = null; bonusExpire = null; nextBonus = now + interval;
+        } else if (!f2) {
+          snake2.pop();
+        }
+        if (onlineRole === "host" && peerConn && peerConn.open) {
+          try {
+            const p1Name = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "Player 1";
+            peerConn.send({
+              type: "state",
+              snake, snake2, direction, direction2,
+              redFood, yellowFood, score, score2,
+              hp1, hp2, invuln1: now < invuln1Until, invuln2: now < invuln2Until,
+              powerUp, selectedMap, obstacles,
+              p1Name, p2Name, gameOver, multiWinner
+            });
+          } catch (e) {}
+        }
+        return;
+      }
+
+      direction = nextDirection;
+      let head = { x: snake[0].x + direction.x, y: snake[0].y + direction.y };
+
+      if (godMode || selectedMap === "Portal") {
+        head.x = (head.x + WIDTH) % WIDTH;
+        head.y = 40 + ((head.y - 40 + (HEIGHT - 40)) % (HEIGHT - 40));
+      }
+      if (!godMode && isCollision(head)) {
+        if (shieldAvailable) {
+          const safe = findSafeDir();
+          if (safe) {
+            shieldAvailable = false;
+            direction = safe;
+            nextDirection = safe;
+            head = { x: snake[0].x + direction.x, y: snake[0].y + direction.y };
+            playSound("bonus");
+            spawnParticles(snake[0], COLORS.cyan, 18);
+            statusBanner = "SHIELD SAVED YOU!";
+            statusBannerUntil = now + 2000;
+          } else {
+            gameOver = true; playSound("over"); saveProgress(); return;
+          }
+        } else {
+          gameOver = true; playSound("over"); saveProgress(); return;
+        }
+      }
+
+      snake.unshift(head);
+      if (head.x === redFood.x && head.y === redFood.y) {
+        let pts = 1;
+        if (ownedItems.has("perk_lucky") && activePerks.has("perk_lucky") && Math.random() < 0.25) {
+          pts = 2;
+          statusBanner = "LUCKY +2!";
+          statusBannerUntil = now + 1500;
+        }
+        combo = (now < comboUntil) ? Math.min(3, combo + 1) : 1;
+        comboUntil = now + 4000;
+        pts *= combo;
+        score += pts;
+        if (combo >= 3) unlockBadge("combo3");
+        if (score >= 50) unlockBadge("first50");
+        if (currentUserKey && accounts[currentUserKey]) {
+          const acc = accounts[currentUserKey];
+          ensureDailyQuests(acc);
+          acc.quests.apples += 1;
+          if (score > acc.quests.bestToday) acc.quests.bestToday = score;
+          saveAccounts();
+        }
+        playSound("eat");
+        spawnParticles(head, COLORS.red, 12);
+        spawnFloat(head, `+${pts}`, pts === 1 ? "#fff" : COLORS.yellow);
+        redFood = newFood(yellowFood);
+        awardCoins(head);
+      } else if (yellowFood && head.x === yellowFood.x && head.y === yellowFood.y) {
+        combo = (now < comboUntil) ? Math.min(3, combo + 1) : 1;
+        comboUntil = now + 4000;
+        score += 5 * combo;
+        if (combo >= 3) unlockBadge("combo3");
+        if (score >= 50) unlockBadge("first50");
+        if (currentUserKey && accounts[currentUserKey]) {
+          const acc = accounts[currentUserKey];
+          ensureDailyQuests(acc);
+          acc.quests.golden += 1;
+          if (score > acc.quests.bestToday) acc.quests.bestToday = score;
+          saveAccounts();
+        }
+        playSound("bonus");
+        spawnParticles(head, COLORS.yellow, 20);
+        spawnFloat(head, "+5 GOLDEN!", COLORS.yellow);
+        yellowFood = null;
+        bonusExpire = null;
+        nextBonus = now + interval;
+        awardCoins(head);
+      } else {
+        snake.pop();
+      }
+    }
+
+    function drawLobby(now) {
+      drawMenuBg();
+      ctx.font = "bold 40px Inter, Arial";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#0a0c12";
+      ctx.fillText("SNAKE GAME", WIDTH / 2 + 2, 54);
+      ctx.fillStyle = COLORS.green;
+      ctx.fillText("SNAKE GAME", WIDTH / 2, 52);
+
+      if (xmasTheme) {
+        // Cute Santa hat on top-left of title
+        ctx.fillStyle = "#eb1923";
+        ctx.beginPath(); ctx.moveTo(168, 36); ctx.lineTo(186, 12); ctx.lineTo(202, 36); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        roundRect(165, 33, 40, 8, 4, "#ffffff", null);
+        ctx.beginPath(); ctx.arc(186, 11, 5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.font = "16px Inter, Arial";
+      ctx.fillStyle = xmasTheme ? "#ffd700" : COLORS.gray;
+      ctx.fillText(xmasTheme ? "Merry Christmas!  |  30 Points = 5 Coins" : "Single Player  |  30 Points = 5 Coins", WIDTH / 2, 88);
+
+      // Animated waving snake preview
+      const skin = getSkinColors();
+      for (let i = 0; i < 6; i++) {
+        const wy = Math.sin(now * 0.0045 + i * 0.65) * 4;
+        const sx = 222 + i * 26, sy = 118 + wy;
+        if (i === 5) {
+          roundRect(sx, sy, 22, 22, 7, skin.head, null);
+          ctx.fillStyle = "#fff";
+          ctx.beginPath(); ctx.arc(sx + 16, sy + 7, 3, 0, Math.PI * 2); ctx.arc(sx + 16, sy + 15, 3, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#000";
+          ctx.beginPath(); ctx.arc(sx + 16, sy + 7, 1, 0, Math.PI * 2); ctx.arc(sx + 16, sy + 15, 1, 0, Math.PI * 2); ctx.fill();
+        } else {
+          roundRect(sx, sy, 22, 22, 7, skin.body, null);
+          roundRect(sx + 3, sy + 3, 16, 16, 5, skin.accent, null);
+        }
+      }
+
+      // Left-center: COIN SHOP & SETTINGS
+      drawButton("shop", "COIN SHOP", 20, 210, 142, 44, COLORS.goldBtn, "bold 15px Inter, Arial", COLORS.white, true, () => { state = "shop"; });
+      drawButton("settings", "SETTINGS", 20, 266, 142, 44, "#4b5264", "bold 15px Inter, Arial", COLORS.white, true, () => { state = "settings"; });
+
+      // Center: SINGLE PLAYER, MULTIPLAYER, HOW TO PLAY
+      drawButton("play", "SINGLE PLAYER", 184, 188, 232, 46, COLORS.blue, "bold 18px Inter, Arial", COLORS.white, true, openMapModal);
+      drawButton("multi", "MULTIPLAYER", 184, 244, 232, 46, COLORS.purple, "bold 18px Inter, Arial", COLORS.white, true, openMultiModal);
+      drawButton("how", "HOW TO PLAY", 184, 300, 232, 46, COLORS.darkGreen, "bold 18px Inter, Arial", COLORS.white, true, () => { tutStartTime = performance.now(); tutPaused = false; state = "instructions"; });
+
+      // Right-center: QUESTS / DAILY
+      const ready = hasClaimableRewards();
+      drawButton("quests", ready ? "QUESTS (!)" : "QUESTS", 438, 210, 142, 44, ready ? "#b83b5e" : "#3a475e", "bold 15px Inter, Arial", ready ? COLORS.yellow : COLORS.white, true, () => { state = "quests"; });
+      drawButton("badges", "BADGES", 438, 266, 142, 44, "#4b5264", "bold 15px Inter, Arial", COLORS.white, true, () => { state = "badges"; });
+
+      // Top-left: Player count & Logout (old place)
+      const totalPlayers = Object.keys(accounts).length;
+      ctx.font = "bold 12px Inter, Arial";
+      ctx.fillStyle = COLORS.gray;
+      ctx.textAlign = "left";
+      ctx.fillText(`Players: ${totalPlayers}`, 14, 22);
+
+      const acc = currentUserKey && accounts[currentUserKey];
+      if (acc) {
+        drawButton("logout", "LOGOUT", 14, 38, 76, 24, "#505666", "bold 11px Inter, Arial", COLORS.gray, true, logoutUser);
+      }
+
+      // Top-right: Admin (OP only)
+      if (isOp()) {
+        drawButton("admin", "ADMIN", WIDTH - 92, 14, 78, 28, "#373e52", "bold 13px Inter, Arial", COLORS.yellow, true, openAdminConsole);
+      }
+
+      // Bottom-left: Coins & Player Name
+      roundRect(14, 410, 150, 26, 13, themeCardBg(), themeCardBorder(), 1);
+      drawCoinIcon(29, 423, 7);
+      ctx.font = "bold 14px Inter, Arial";
+      ctx.fillStyle = COLORS.yellow;
+      ctx.textAlign = "left";
+      ctx.fillText(`Coins: ${coins}`, 42, 424);
+
+      if (acc) {
+        ctx.font = "bold 14px Inter, Arial";
+        ctx.fillStyle = isOp() ? COLORS.yellow : COLORS.cyan;
+        ctx.fillText(acc.displayName + (isOp() ? " [OP]" : ""), 16, 454);
+      }
+
+      // Bottom-right: Creator & YouTube
+      ctx.font = "15px Inter, Arial";
+      ctx.fillStyle = COLORS.gray;
+      ctx.textAlign = "right";
+      ctx.fillText(`Creator: ${CREATOR_NAME}`, WIDTH - 56, 456);
+      drawYoutubeLogo(WIDTH - 48, 445, 34, 22);
+    }
+
+    function drawShop() {
+      drawMenuBg();
+      ctx.font = "bold 38px Inter, Arial";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#0a0c12";
+      ctx.fillText("COIN SHOP", 37, 48);
+      ctx.fillStyle = COLORS.yellow;
+      ctx.fillText("COIN SHOP", 35, 46);
+
+      roundRect(WIDTH - 185, 24, 150, 34, 17, themeCardBg(), themeCardBorder(), 1);
+      drawCoinIcon(WIDTH - 165, 41, 8);
+      ctx.font = "bold 17px Inter, Arial";
+      ctx.fillStyle = COLORS.yellow;
+      ctx.fillText(`${coins}`, WIDTH - 148, 42);
+
+      const totalPages = Math.max(1, Math.ceil(SHOP_VISIBLE.length / ITEMS_PER_PAGE));
+      const pageItems = SHOP_VISIBLE.slice(shopPage * ITEMS_PER_PAGE, (shopPage + 1) * ITEMS_PER_PAGE);
+
+      pageItems.forEach((item, idx) => {
+        const y = 82 + idx * 76;
+        const hov = mousePos.x >= 35 && mousePos.x <= WIDTH - 35 && mousePos.y >= y && mousePos.y <= y + 66;
+        roundRect(35, y + 3, WIDTH - 70, 66, 12, "#0c1018", null);
+        roundRect(35, y, WIDTH - 70, 66, 12, themeCardBg(hov), themeCardBorder(hov), 1);
+
+        const tag = item.category.toUpperCase();
+        const tagColor = tag === "SKIN" ? COLORS.cyan : (tag === "PERK" ? COLORS.orange : COLORS.purple);
+        roundRect(50, y + 11, 52, 20, 6, lerpColor(tagColor, COLORS.black, 0.55), tagColor, 1);
+        ctx.font = "bold 12px Inter, Arial";
+        ctx.fillStyle = tagColor;
+        ctx.textAlign = "center";
+        ctx.fillText(tag, 76, y + 21);
+
+        ctx.font = "bold 20px Inter, Arial";
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "left";
+        ctx.fillText(item.name, 110, y + 21);
+
+        ctx.font = "13px Inter, Arial";
+        ctx.fillStyle = COLORS.gray;
+        ctx.fillText(item.desc, 50, y + 48);
+
+        if (item.category === "skin") {
+          [item.body, item.accent, item.head].forEach((c, ci) => {
+            ctx.beginPath();
+            ctx.arc(375 + ci * 14, y + 20, ci === 2 ? 7 : 6, 0, Math.PI * 2);
+            ctx.fillStyle = c;
+            ctx.fill();
+          });
+        }
+
+        let btnTxt = `${item.price} COINS`, btnColor = COLORS.darkGray, border = COLORS.gray;
+        if (ownedItems.has(item.id)) {
+          if (item.category === "skin") {
+            const eq = equippedSkin === item.id;
+            btnTxt = eq ? "EQUIPPED" : "EQUIP";
+            btnColor = eq ? COLORS.darkGreen : COLORS.blue;
+          } else if (item.category === "theme") {
+            const eq = equippedTheme === item.id;
+            btnTxt = eq ? "EQUIPPED" : "EQUIP";
+            btnColor = eq ? COLORS.darkGreen : COLORS.blue;
+          } else {
+            const on = activePerks.has(item.id);
+            btnTxt = on ? "ACTIVE: ON" : "ACTIVE: OFF";
+            btnColor = on ? COLORS.darkGreen : COLORS.darkGray;
+          }
+          border = COLORS.white;
+        } else if (coins >= item.price) {
+          btnTxt = `BUY ${item.price}`;
+          btnColor = COLORS.goldBtn;
+          border = COLORS.white;
+        }
+
+        drawButton(`shop_${item.id}`, btnTxt, WIDTH - 180, y + 13, 130, 40, btnColor, "bold 15px Inter, Arial", border, true, () => {
+          if (ownedItems.has(item.id)) {
+            if (item.category === "skin") { equippedSkin = item.id; playSound("eat"); }
+            else if (item.category === "theme") { equippedTheme = equippedTheme === item.id ? "theme_classic" : item.id; playSound("eat"); }
+            else { activePerks.has(item.id) ? activePerks.delete(item.id) : activePerks.add(item.id); playSound("eat"); }
+            saveProgress();
+          } else if (coins >= item.price) {
+            coins -= item.price;
+            ownedItems.add(item.id);
+            if (item.category === "skin") equippedSkin = item.id;
+            else if (item.category === "theme") equippedTheme = item.id;
+            else activePerks.add(item.id);
+            playSound("buy");
+            if (ownedItems.size >= 4) unlockBadge("shopaholic");
+            saveProgress();
+          }
+        });
+      });
+
+      ctx.font = "16px Inter, Arial";
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "center";
+      ctx.fillText(`Page ${shopPage + 1} / ${totalPages}`, WIDTH / 2, 398);
+
+      drawButton("prev", "PREV", 35, 420, 120, 42, shopPage > 0 ? COLORS.blue : COLORS.darkGray, "bold 16px Inter, Arial", COLORS.white, shopPage > 0, () => { if (shopPage > 0) shopPage--; });
+      drawButton("shop_back", "BACK", 210, 420, 180, 42, COLORS.darkGreen, "bold 16px Inter, Arial", COLORS.white, true, () => { state = "lobby"; });
+      drawButton("next", "NEXT", WIDTH - 155, 420, 120, 42, shopPage < totalPages - 1 ? COLORS.blue : COLORS.darkGray, "bold 16px Inter, Arial", COLORS.white, shopPage < totalPages - 1, () => { if (shopPage < totalPages - 1) shopPage++; });
+    }
+
+    function drawSettings() {
+      drawMenuBg();
+      ctx.font = "bold 38px Inter, Arial";
+      ctx.textAlign = "center";
+      ctx.fillStyle = COLORS.yellow;
+      ctx.fillText("SETTINGS", WIDTH / 2, 46);
+
+      drawButton("snd", soundEnabled ? "SOUND: ON" : "SOUND: OFF", 65, 86, 220, 44, soundEnabled ? COLORS.darkGreen : COLORS.red, "bold 16px Inter, Arial", COLORS.white, true, () => { soundEnabled = !soundEnabled; });
+      drawButton("mus", musicEnabled ? "MUSIC: ON" : "MUSIC: OFF", 315, 86, 220, 44, musicEnabled ? COLORS.blue : COLORS.darkGray, "bold 16px Inter, Arial", COLORS.white, true, () => { musicEnabled = !musicEnabled; });
+      drawButton("grd", gridEnabled ? "GRID: ON" : "GRID: OFF", 65, 144, 220, 44, gridEnabled ? COLORS.blue : COLORS.darkGray, "bold 16px Inter, Arial", COLORS.white, true, () => { gridEnabled = !gridEnabled; });
+      drawButton("prt", particlesEnabled ? "PARTICLES: ON" : "PARTICLES: OFF", 315, 144, 220, 44, particlesEnabled ? COLORS.purple : COLORS.darkGray, "bold 16px Inter, Arial", COLORS.white, true, () => { particlesEnabled = !particlesEnabled; });
+
+      drawButton("xmas_tog", xmasTheme ? "XMAS MENU: ON" : "XMAS MENU: OFF", 190, 200, 220, 40, xmasTheme ? COLORS.ytRed : COLORS.darkGray, "bold 15px Inter, Arial", xmasTheme ? COLORS.yellow : COLORS.white, true, () => { xmasTheme = !xmasTheme; syncXmasBody(); });
+
+      ctx.font = "bold 19px Inter, Arial";
+      ctx.fillStyle = "#fff";
+      ctx.fillText("GAME SPEED", WIDTH / 2, 256);
+      drawButton("spd_slow", "SLOW", 65, 280, 145, 44, speedLevel === "Slow" ? COLORS.green : COLORS.darkGray, "bold 17px Inter, Arial", COLORS.white, true, () => { speedLevel = "Slow"; });
+      drawButton("spd_norm", "NORMAL", 225, 280, 145, 44, speedLevel === "Normal" ? COLORS.blue : COLORS.darkGray, "bold 17px Inter, Arial", COLORS.white, true, () => { speedLevel = "Normal"; });
+      drawButton("spd_fast", "FAST", 385, 280, 145, 44, speedLevel === "Fast" ? COLORS.red : COLORS.darkGray, "bold 17px Inter, Arial", COLORS.white, true, () => { speedLevel = "Fast"; });
+
+      ctx.font = "16px Inter, Arial";
+      ctx.fillStyle = COLORS.yellow;
+      ctx.fillText(`Current speed: ${speedLevel}`, WIDTH / 2, 355);
+      drawButton("board", "LEADERBOARD", 65, 405, 220, 46, "#1f6f8b", "bold 17px Inter, Arial", COLORS.white, true, () => { state = "leaderboard"; });
+      drawButton("set_back", "BACK", 315, 405, 220, 46, COLORS.darkGreen, "bold 17px Inter, Arial", COLORS.white, true, () => { state = "lobby"; });
+    }
+
+    function drawLeaderboard() {
+      drawMenuBg();
+      ctx.font = "bold 36px Inter, Arial";
+      ctx.textAlign = "center";
+      ctx.fillStyle = COLORS.yellow;
+      ctx.fillText("LEADERBOARD", WIDTH / 2, 46);
+
+      const list = Object.values(accounts)
+        .filter(a => !a.banned)
+        .sort((a, b) => (b.highScore || 0) - (a.highScore || 0))
+        .slice(0, 5);
+
+      list.forEach((a, idx) => {
+        const y = 84 + idx * 60;
+        const isMe = currentUserKey && accounts[currentUserKey] === a;
+        roundRect(55, y + 3, WIDTH - 110, 50, 12, "#0c1018", null);
+        roundRect(55, y, WIDTH - 110, 50, 12, isMe ? themeCardBg(true) : themeCardBg(false), idx === 0 ? COLORS.yellow : themeCardBorder(), idx === 0 ? 2 : 1);
+
+        ctx.font = "bold 20px Inter, Arial";
+        ctx.fillStyle = idx === 0 ? COLORS.yellow : (idx === 1 ? "#e0e0e0" : (idx === 2 ? "#cd7f32" : COLORS.gray));
+        ctx.textAlign = "left";
+        ctx.fillText(`#${idx + 1}`, 76, y + 26);
+
+        ctx.fillStyle = "#fff";
+        ctx.fillText(a.displayName, 125, y + 26);
+
+        ctx.font = "bold 17px Inter, Arial";
+        ctx.fillStyle = COLORS.green;
+        ctx.textAlign = "right";
+        ctx.fillText(`Best: ${a.highScore || 0}`, WIDTH - 76, y + 26);
+      });
+
+      drawButton("lb_back", "BACK", 200, 410, 200, 46, COLORS.darkGreen, "bold 18px Inter, Arial", COLORS.white, true, () => { state = "settings"; });
+    }
+
+    function drawQuests() {
+      drawMenuBg();
+      ctx.font = "bold 34px Inter, Arial";
+      ctx.textAlign = "center";
+      ctx.fillStyle = COLORS.yellow;
+      ctx.fillText("DAILY & QUESTS", WIDTH / 2, 44);
+
+      const acc = currentUserKey && accounts[currentUserKey];
+      if (!acc) return;
+      ensureDailyQuests(acc);
+
+      const cards = [
+        { id: "daily", title: "Daily Login Bonus", prog: acc.dailyClaimed ? "Claimed" : "Ready!", reward: 15, done: true, claimed: acc.dailyClaimed },
+        { id: "apples", title: "Apple Hunter (Eat 10 Red Apples)", prog: `${Math.min(10, acc.quests.apples)} / 10`, reward: 10, done: acc.quests.apples >= 10, claimed: acc.questClaimed.apples },
+        { id: "golden", title: "Golden Seeker (Eat 1 Golden Apple)", prog: `${Math.min(1, acc.quests.golden)} / 1`, reward: 15, done: acc.quests.golden >= 1, claimed: acc.questClaimed.golden },
+        { id: "bestToday", title: "High Flyer (Reach Score 25 Today)", prog: `${Math.min(25, acc.quests.bestToday)} / 25`, reward: 20, done: acc.quests.bestToday >= 25, claimed: acc.questClaimed.bestToday }
+      ];
+
+      cards.forEach((q, idx) => {
+        const y = 80 + idx * 76;
+        roundRect(35, y + 3, WIDTH - 70, 66, 12, "#0c1018", null);
+        roundRect(35, y, WIDTH - 70, 66, 12, themeCardBg(), q.done && !q.claimed ? COLORS.yellow : themeCardBorder(), 1);
+
+        ctx.font = "bold 17px Inter, Arial"; ctx.fillStyle = "#fff"; ctx.textAlign = "left";
+        ctx.fillText(q.title, 52, y + 22);
+        ctx.font = "14px Inter, Arial"; ctx.fillStyle = COLORS.cyan;
+        ctx.fillText(`Progress: ${q.prog}   •   Reward: +${q.reward} Coins`, 52, y + 46);
+
+        const btnTxt = q.claimed ? "CLAIMED" : (q.done ? `CLAIM +${q.reward}` : "IN PROGRESS");
+        const btnCol = q.claimed ? COLORS.darkGreen : (q.done ? COLORS.goldBtn : COLORS.darkGray);
+        drawButton(`q_${q.id}`, btnTxt, WIDTH - 175, y + 13, 125, 40, btnCol, "bold 13px Inter, Arial", COLORS.white, q.done && !q.claimed, () => {
+          if (!q.done || q.claimed) return;
+          if (q.id === "daily") acc.dailyClaimed = true;
+          else acc.questClaimed[q.id] = true;
+          coins += q.reward;
+          saveProgress();
+          playSound("buy");
+        });
+      });
+
+      drawButton("q_back", "BACK", 200, 410, 200, 46, COLORS.blue, "bold 18px Inter, Arial", COLORS.white, true, () => { state = "lobby"; });
+    }
+
+    function drawBadges() {
+      drawMenuBg();
+      ctx.font = "bold 36px Inter, Arial";
+      ctx.textAlign = "center";
+      ctx.fillStyle = COLORS.yellow;
+      ctx.fillText("ACHIEVEMENTS", WIDTH / 2, 44);
+
+      const acc = currentUserKey && accounts[currentUserKey];
+      const earned = (acc && Array.isArray(acc.badges)) ? acc.badges : [];
+
+      BADGE_DEFS.forEach((b, idx) => {
+        const y = 80 + idx * 76;
+        const ok = earned.includes(b.id);
+        roundRect(45, y + 3, WIDTH - 90, 66, 12, "#0c1018", null);
+        roundRect(45, y, WIDTH - 90, 66, 12, themeCardBg(ok), ok ? COLORS.yellow : themeCardBorder(), ok ? 2 : 1);
+
+        ctx.font = "bold 22px Inter, Arial";
+        ctx.fillStyle = ok ? COLORS.yellow : COLORS.darkGray;
+        ctx.textAlign = "center";
+        ctx.fillText(ok ? "★" : "☆", 78, y + 34);
+
+        ctx.font = "bold 18px Inter, Arial";
+        ctx.fillStyle = ok ? "#fff" : COLORS.gray;
+        ctx.textAlign = "left";
+        ctx.fillText(b.name, 108, y + 23);
+
+        ctx.font = "14px Inter, Arial";
+        ctx.fillStyle = ok ? COLORS.cyan : COLORS.darkGray;
+        ctx.fillText(b.desc, 108, y + 46);
+
+        ctx.font = "bold 13px Inter, Arial";
+        ctx.fillStyle = ok ? COLORS.green : COLORS.gray;
+        ctx.textAlign = "right";
+        ctx.fillText(ok ? "UNLOCKED" : "LOCKED", WIDTH - 65, y + 34);
+      });
+
+      drawButton("bdg_back", "BACK", 200, 410, 200, 46, COLORS.darkGreen, "bold 18px Inter, Arial", COLORS.white, true, () => { state = "lobby"; });
+    }
+
+    function drawInstructions(now) {
+      drawMenuBg();
+      ctx.font = "bold 30px Inter, Arial";
+      ctx.textAlign = "center";
+      ctx.fillStyle = COLORS.yellow;
+      ctx.fillText("HOW TO PLAY", WIDTH / 2, 34);
+
+      const totalMs = 16000;
+      const elapsed = tutPaused ? tutPausedAt : ((now - tutStartTime) % totalMs);
+      const scene = Math.floor(elapsed / 4000);
+      const sceneT = (elapsed % 4000) / 4000;
+
+      // Video frame
+      const vx = 45, vy = 56, vw = WIDTH - 90, vh = 290;
+      roundRect(vx, vy + 4, vw, vh, 14, "#080b10", null);
+      roundRect(vx, vy, vw, vh, 14, "#0e131d", COLORS.darkGray, 2);
+
+      // Clip inside video stage
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(vx + 2, vy + 2, vw - 4, vh - 50, 12);
+      ctx.clip();
+
+      // Subtle grid inside video
+      ctx.strokeStyle = "#172030";
+      ctx.lineWidth = 1;
+      for (let gx = vx; gx < vx + vw; gx += 24) { ctx.beginPath(); ctx.moveTo(gx, vy); ctx.lineTo(gx, vy + vh - 48); ctx.stroke(); }
+      for (let gy = vy; gy < vy + vh - 48; gy += 24) { ctx.beginPath(); ctx.moveTo(vx, gy); ctx.lineTo(vx + vw, gy); ctx.stroke(); }
+
+      // Scene badge
+      roundRect(vx + 12, vy + 12, 118, 24, 12, "rgba(235,25,35,0.85)", null);
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(vx + 25, vy + 24, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.font = "bold 11px Inter, Arial";
+      ctx.textAlign = "left";
+      ctx.fillText(`STEP ${scene + 1} / 4`, vx + 35, vy + 25);
+
+      const skin = getSkinColors();
+      const drawMiniSnake = (pts) => {
+        pts.forEach((p, idx) => {
+          if (idx === 0) {
+            roundRect(p[0], p[1], 20, 20, 6, skin.head, null);
+            ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p[0] + 14, p[1] + 6, 2.5, 0, Math.PI * 2); ctx.arc(p[0] + 14, p[1] + 14, 2.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(p[0] + 14, p[1] + 6, 1, 0, Math.PI * 2); ctx.arc(p[0] + 14, p[1] + 14, 1, 0, Math.PI * 2); ctx.fill();
+          } else {
+            roundRect(p[0], p[1], 20, 20, 6, skin.body, null);
+            roundRect(p[0] + 3, p[1] + 3, 14, 14, 4, skin.accent, null);
+          }
+        });
+      };
+
+      if (scene === 0) {
+        // Scene 1: Animated snake turning + glowing arrow keys
+        const activeKey = Math.floor(sceneT * 4) % 4;
+        const sx = vx + 70 + Math.sin(sceneT * Math.PI * 2) * 55;
+        const sy = vy + 115 + Math.cos(sceneT * Math.PI * 2) * 35;
+        drawMiniSnake([[sx, sy], [sx - 22, sy], [sx - 44, sy], [sx - 66, sy]]);
+
+        const kx = vx + vw - 135, ky = vy + 80;
+        const keys = [
+          ["▲", kx + 38, ky, activeKey === 0],
+          ["◀", kx, ky + 38, activeKey === 1],
+          ["▼", kx + 38, ky + 38, activeKey === 2],
+          ["▶", kx + 76, ky + 38, activeKey === 3]
+        ];
+        keys.forEach(([ch, x, y, lit]) => {
+          roundRect(x, y, 34, 34, 8, lit ? COLORS.blue : "#242e3e", lit ? COLORS.cyan : COLORS.darkGray, 2);
+          ctx.font = "bold 15px Inter, Arial";
+          ctx.fillStyle = "#fff";
+          ctx.textAlign = "center";
+          ctx.fillText(ch, x + 17, y + 18);
+        });
+      } else if (scene === 1) {
+        // Scene 2: Eating red & golden apples
+        const eatPhase = sceneT < 0.5 ? sceneT * 2 : (sceneT - 0.5) * 2;
+        const targetX = vx + 310;
+        const sx = vx + 70 + eatPhase * 235;
+        const sy = vy + 120;
+        drawMiniSnake([[sx, sy], [sx - 22, sy], [sx - 44, sy], [sx - 66, sy]]);
+        if (eatPhase < 0.85) {
+          const isGold = sceneT >= 0.5;
+          ctx.fillStyle = isGold ? COLORS.yellow : COLORS.red;
+          ctx.beginPath(); ctx.arc(targetX + 10, sy + 10, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = COLORS.green;
+          ctx.beginPath(); ctx.ellipse(targetX + 14, sy + 1, 4, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.font = "bold 20px Inter, Arial";
+          ctx.fillStyle = sceneT >= 0.5 ? COLORS.yellow : "#fff";
+          ctx.textAlign = "center";
+          ctx.fillText(sceneT >= 0.5 ? "+5 GOLDEN!" : "+1 POINT!", targetX + 10, sy - (eatPhase - 0.85) * 90);
+        }
+      } else if (scene === 2) {
+        // Scene 3: 30 Points = 5 Coins -> Coin Shop
+        const pts = Math.min(30, Math.floor(sceneT * 36));
+        roundRect(vx + 55, vy + 82, 165, 62, 12, COLORS.card, COLORS.darkGray, 1.5);
+        ctx.font = "bold 22px Inter, Arial";
+        ctx.fillStyle = pts === 30 ? COLORS.green : "#fff";
+        ctx.textAlign = "center";
+        ctx.fillText(`Score: ${pts}`, vx + 137, vy + 114);
+
+        ctx.font = "bold 24px Inter, Arial";
+        ctx.fillStyle = COLORS.gray;
+        ctx.fillText("➜", vx + 250, vy + 114);
+
+        roundRect(vx + 280, vy + 82, 175, 62, 12, COLORS.card, pts === 30 ? COLORS.yellow : COLORS.darkGray, 2);
+        drawCoinIcon(vx + 312, vy + 113, 12);
+        ctx.font = "bold 20px Inter, Arial";
+        ctx.fillStyle = COLORS.yellow;
+        ctx.textAlign = "left";
+        ctx.fillText(pts === 30 ? "+5 COINS!" : "5 Coins", vx + 334, vy + 114);
+      } else {
+        // Scene 4: Wall / Shield Demo
+        const wallX = vx + vw - 70;
+        ctx.fillStyle = "rgba(255, 55, 65, 0.25)";
+        ctx.fillRect(wallX, vy + 45, 14, 150);
+        ctx.fillStyle = COLORS.red;
+        ctx.fillRect(wallX, vy + 45, 4, 150);
+
+        const sx = vx + 90 + Math.min(0.75, sceneT) * 280;
+        const sy = vy + 115;
+        drawMiniSnake([[sx, sy], [sx - 22, sy], [sx - 44, sy], [sx - 66, sy]]);
+        if (sceneT > 0.65) {
+          ctx.beginPath(); ctx.arc(sx + 10, sy + 10, 18, 0, Math.PI * 2);
+          ctx.strokeStyle = COLORS.cyan; ctx.lineWidth = 3; ctx.stroke();
+          ctx.font = "bold 16px Inter, Arial"; ctx.fillStyle = COLORS.cyan; ctx.textAlign = "center";
+          ctx.fillText("SHIELD SAVES YOU!", vx + vw / 2, vy + 74);
+        }
+      }
+
+      // Caption bar
+      const captions = [
+        "Use Arrow Keys, WASD, or Swipe to steer the snake",
+        "Red Apple = +1 pt  |  Golden Apple (every 30s) = +5 pts",
+        "Every 30 points = +5 Coins to unlock skins & perks",
+        "Avoid walls & your body (or buy Shield in the Shop!)"
+      ];
+      ctx.fillStyle = "rgba(14,17,23,0.88)";
+      ctx.fillRect(vx, vy + vh - 78, vw, 30);
+      ctx.font = "bold 14px Inter, Arial";
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "center";
+      ctx.fillText(captions[scene], WIDTH / 2, vy + vh - 63);
+      ctx.restore();
+
+      // Video Player Controls Bar
+      const barY = vy + vh - 40;
+      const progX = vx + 86, progW = vw - 155;
+      roundRect(progX, barY + 10, progW, 8, 4, "#242e3e", null);
+      roundRect(progX, barY + 10, Math.max(8, progW * (elapsed / totalMs)), 8, 4, COLORS.red, null);
+
+      // Scene markers on progress bar
+      for (let i = 1; i < 4; i++) {
+        ctx.fillStyle = "#0e131d";
+        ctx.fillRect(progX + (progW * i) / 4, barY + 10, 2, 8);
+      }
+
+      const sec = Math.floor(elapsed / 1000);
+      ctx.font = "12px Inter, Arial";
+      ctx.fillStyle = COLORS.gray;
+      ctx.textAlign = "right";
+      ctx.fillText(`0:${sec < 10 ? "0" + sec : sec} / 0:16`, vx + vw - 14, barY + 14);
+
+      drawButton("tut_play", tutPaused ? "▶ PLAY" : "❚❚ PAUSE", vx + 12, barY, 66, 28, COLORS.blue, "bold 11px Inter, Arial", COLORS.white, true, () => {
+        if (tutPaused) {
+          tutStartTime = performance.now() - tutPausedAt;
+          tutPaused = false;
+        } else {
+          tutPausedAt = (performance.now() - tutStartTime) % 16000;
+          tutPaused = true;
+        }
+      });
+
+      // Chapter buttons + Back
+      for (let i = 0; i < 4; i++) {
+        drawButton(`tut_s${i}`, `${i + 1}`, 45 + i * 54, 362, 46, 36, scene === i ? COLORS.blue : COLORS.card, "bold 14px Inter, Arial", scene === i ? COLORS.cyan : COLORS.darkGray, true, () => {
+          tutStartTime = performance.now() - i * 4000;
+          tutPausedAt = i * 4000;
+        });
+      }
+      drawButton("how_back", "BACK", WIDTH - 205, 362, 160, 42, COLORS.darkGreen, "bold 17px Inter, Arial", COLORS.white, true, () => { state = "lobby"; });
+    }
+
+    function openAdminConsole() {
+      state = "admin";
+      canvas.style.display = "none";
+      document.getElementById("adminConsolePanel").classList.add("open");
+      const total = Object.keys(accounts).length;
+      const bannedCount = Object.values(accounts).filter(a => a.banned).length;
+      document.getElementById("consolePlayerCount").textContent = `Players: ${total}  |  Banned: ${bannedCount}`;
+      const logEl = document.getElementById("consoleLog");
+      if (!logEl.dataset.init) {
+        logConsole("[Server] VoxyPlayZ OP Server Console ready. Type /help", "#00d250");
+        logEl.dataset.init = "1";
+      }
+      setTimeout(() => document.getElementById("cmdInput").focus(), 40);
+    }
+
+    function closeAdminConsole() {
+      document.getElementById("adminConsolePanel").classList.remove("open");
+      canvas.style.display = "block";
+      state = "lobby";
+    }
+
+    function drawGame(now) {
+      const isXmasMap = selectedMap === "Christmas";
+      const cyber = !isXmasMap && equippedTheme === "theme_cyber" && ownedItems.has("theme_cyber");
+      ctx.fillStyle = isXmasMap ? "#0b1a24" : (cyber ? "#0c101e" : COLORS.black);
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      if (gridEnabled) {
+        ctx.strokeStyle = isXmasMap ? "#143042" : (cyber ? "#18223e" : "#161a22");
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < WIDTH; gx += BLOCK) { ctx.beginPath(); ctx.moveTo(gx, 40); ctx.lineTo(gx, HEIGHT); ctx.stroke(); }
+        for (let gy = 40; gy < HEIGHT; gy += BLOCK) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(WIDTH, gy); ctx.stroke(); }
+      }
+
+      ctx.fillStyle = "#181e2a";
+      ctx.fillRect(0, 0, WIDTH, 40);
+      ctx.strokeStyle = COLORS.darkGray;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(WIDTH, 40); ctx.stroke();
+
+      ctx.font = "bold 16px Inter, Arial"; ctx.textBaseline = "middle";
+      if (gameMode === "multi") {
+        const p1Name = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "P1";
+        const hearts1 = "♥".repeat(Math.max(0, hp1)) + "♡".repeat(Math.max(0, 3 - hp1));
+        const hearts2 = "♥".repeat(Math.max(0, hp2)) + "♡".repeat(Math.max(0, 3 - hp2));
+
+        ctx.fillStyle = COLORS.green; ctx.textAlign = "left";
+        ctx.fillText(`${p1Name}: ${score}`, 12, 14);
+        ctx.font = "bold 13px Inter, Arial"; ctx.fillStyle = COLORS.red;
+        ctx.fillText(`HP ${hearts1}`, 12, 30);
+
+        ctx.font = "bold 15px Inter, Arial"; ctx.fillStyle = "#ff55a5"; ctx.textAlign = "center";
+        ctx.fillText(`${p2Name}: ${score2}`, WIDTH / 2 + 15, 14);
+        ctx.font = "bold 13px Inter, Arial"; ctx.fillStyle = "#ff55a5";
+        ctx.fillText(`HP ${hearts2}`, WIDTH / 2 + 15, 30);
+
+        ctx.font = "14px Inter, Arial"; ctx.textAlign = "right";
+        if (yellowFood) {
+          ctx.fillStyle = COLORS.yellow;
+          ctx.fillText(`GOLD: ${Math.max(0, Math.ceil((bonusExpire - now) / 1000))}s`, WIDTH - 12, 21);
+        } else {
+          ctx.fillStyle = COLORS.gray;
+          ctx.fillText(`Next: ${Math.max(0, Math.ceil((nextBonus - now) / 1000))}s`, WIDTH - 12, 21);
+        }
+      } else {
+        ctx.beginPath(); ctx.arc(20, 20, 6, 0, Math.PI * 2); ctx.fillStyle = COLORS.red; ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.textAlign = "left";
+        ctx.fillText(`Score: ${score}`, 32, 21);
+
+        drawCoinIcon(148, 20, 7);
+        ctx.fillStyle = COLORS.yellow;
+        ctx.fillText(`Coins: ${coins}`, 161, 21);
+
+        if (shieldAvailable) {
+          roundRect(275, 8, 76, 24, 12, "#0f374b", COLORS.cyan, 1);
+          ctx.font = "bold 12px Inter, Arial"; ctx.fillStyle = COLORS.cyan; ctx.textAlign = "center";
+          ctx.fillText("SHIELD", 313, 21);
+        }
+        if (godMode) {
+          roundRect(356, 8, 86, 24, 12, "#41195a", COLORS.purple, 1);
+          ctx.font = "bold 12px Inter, Arial"; ctx.fillStyle = COLORS.yellow; ctx.textAlign = "center";
+          ctx.fillText("GOD MODE", 399, 21);
+        }
+
+        ctx.font = "16px Inter, Arial"; ctx.textAlign = "right";
+        if (yellowFood) {
+          ctx.fillStyle = COLORS.yellow;
+          ctx.fillText(`GOLDEN: ${Math.max(0, Math.ceil((bonusExpire - now) / 1000))}s`, WIDTH - 14, 21);
+        } else {
+          ctx.fillStyle = COLORS.gray;
+          ctx.fillText(`Next: ${Math.max(0, Math.ceil((nextBonus - now) / 1000))}s`, WIDTH - 14, 21);
+        }
+      }
+
+      // Combo pill in Single Player
+      if (gameMode === "single" && combo > 1 && now < comboUntil) {
+        roundRect(265, 8, 92, 24, 12, "#4a1942", COLORS.yellow, 1.5);
+        ctx.font = "bold 12px Inter, Arial"; ctx.fillStyle = COLORS.yellow; ctx.textAlign = "center";
+        ctx.fillText(`COMBO x${combo}`, 311, 21);
+      }
+
+      // Pause button in HUD (top-right area)
+      if (!gameOver) {
+        drawButton("hud_pause", isPaused ? "▶" : "❚❚", WIDTH - 142, 7, 30, 26, "#373e52", "bold 11px Inter, Arial", COLORS.white, true, () => { isPaused = !isPaused; });
+      }
+
+      if (isXmasMap) drawSnow();
+
+      // Draw Maze / Christmas obstacles
+      obstacles.forEach(o => {
+        if (o.kind === "tree") {
+          ctx.fillStyle = "#00a844";
+          ctx.beginPath(); ctx.moveTo(o.x + 10, o.y + 2); ctx.lineTo(o.x + 2, o.y + 16); ctx.lineTo(o.x + 18, o.y + 16); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#7a4a21";
+          ctx.fillRect(o.x + 8, o.y + 16, 4, 4);
+          ctx.fillStyle = "#ffd700";
+          ctx.beginPath(); ctx.arc(o.x + 10, o.y + 3, 2.5, 0, Math.PI * 2); ctx.fill();
+        } else if (o.kind === "gift") {
+          roundRect(o.x + 2, o.y + 3, BLOCK - 4, BLOCK - 4, 4, "#eb1923", "#ffd700", 1.5);
+          ctx.fillStyle = "#ffd700";
+          ctx.fillRect(o.x + 9, o.y + 3, 2, BLOCK - 4);
+          ctx.fillRect(o.x + 2, o.y + 10, BLOCK - 4, 2);
+        } else {
+          roundRect(o.x + 1, o.y + 1, BLOCK - 2, BLOCK - 2, 4, "#4a5568", "#718096", 1.5);
+        }
+      });
+
+      // Draw Multiplayer Power-Up
+      if (gameMode === "multi" && powerUp) {
+        const px = powerUp.x + 10, py = powerUp.y + 10 + Math.sin(now * 0.006) * 2;
+        const pCol = powerUp.kind === "speed" ? COLORS.cyan : (powerUp.kind === "freeze" ? "#66d9ff" : COLORS.red);
+        const sym = powerUp.kind === "speed" ? "⚡" : (powerUp.kind === "freeze" ? "❄" : "♥");
+        ctx.beginPath(); ctx.arc(px, py, 11, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255,0.14)"; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = pCol; ctx.stroke();
+        ctx.font = "bold 13px Inter, Arial"; ctx.fillStyle = pCol; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(sym, px, py + 1);
+      }
+
+      // Draw apples
+      const drawApple = (pos, col, golden) => {
+        const bob = Math.sin(now * 0.005) * 1.2;
+        if (golden) {
+          const ar = 12 + 2.5 * Math.sin(now * 0.006);
+          ctx.beginPath(); ctx.arc(pos.x + 10, pos.y + 11 + bob, ar, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 215, 0, 0.22)"; ctx.fill();
+        }
+        const cy = pos.y + 12 + bob;
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(pos.x + 10, cy, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pos.x + 6, cy - 2, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(pos.x + 7, cy - 4, 2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = COLORS.green;
+        ctx.beginPath(); ctx.ellipse(pos.x + 14, pos.y + 3 + bob, 4, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+      };
+      drawApple(redFood, COLORS.red, false);
+      if (yellowFood) drawApple(yellowFood, COLORS.yellow, true);
+
+      // Draw snake
+      const skin = getSkinColors();
+      const blink1 = gameMode === "multi" && now < invuln1Until && Math.floor(now / 100) % 2 === 0;
+      if (!blink1) {
+      snake.forEach((p, i) => {
+        if (i === 0) {
+          roundRect(p.x, p.y, BLOCK, BLOCK, 8, skin.head, null);
+          roundRect(p.x + 2, p.y + 2, BLOCK - 4, BLOCK / 2 - 2, 6, lerpColor(skin.head, COLORS.white, 0.25), null);
+          let eyes = [[p.x + 14, p.y + 6], [p.x + 14, p.y + 14]];
+          if (direction.x < 0) eyes = [[p.x + 6, p.y + 6], [p.x + 6, p.y + 14]];
+          else if (direction.y < 0) eyes = [[p.x + 6, p.y + 6], [p.x + 14, p.y + 6]];
+          else if (direction.y > 0) eyes = [[p.x + 6, p.y + 14], [p.x + 14, p.y + 14]];
+          eyes.forEach(([ex, ey]) => {
+            ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex, ey, 3, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(ex, ey, 1, 0, Math.PI * 2); ctx.fill();
+          });
+        } else {
+          const pad = i === snake.length - 1 ? 2 : 0;
+          roundRect(p.x + pad, p.y + pad, BLOCK - pad * 2, BLOCK - pad * 2, 7, skin.body, null);
+          roundRect(p.x + 3 + pad, p.y + 3 + pad, Math.max(4, BLOCK - 6 - pad * 2), Math.max(4, BLOCK - 6 - pad * 2), 5, skin.accent, null);
+        }
+      });
+
+      }
+      if (snake.length > 0) {
+        const s1Name = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "Player 1";
+        ctx.font = "bold 11px Inter, Arial";
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.fillText(s1Name, snake[0].x + BLOCK / 2, Math.max(48, snake[0].y - 7));
+      }
+
+      if (gameMode === "multi" && snake2.length > 0) {
+        const skin2 = { head: "#ff4fa3", body: "#9c195b", accent: "#ff88c2" };
+        snake2.forEach((p, i) => {
+          if (i === 0) {
+            roundRect(p.x, p.y, BLOCK, BLOCK, 8, skin2.head, null);
+            roundRect(p.x + 2, p.y + 2, BLOCK - 4, BLOCK / 2 - 2, 6, lerpColor(skin2.head, COLORS.white, 0.25), null);
+            let eyes = [[p.x + 14, p.y + 6], [p.x + 14, p.y + 14]];
+            if (direction2.x < 0) eyes = [[p.x + 6, p.y + 6], [p.x + 6, p.y + 14]];
+            else if (direction2.y < 0) eyes = [[p.x + 6, p.y + 6], [p.x + 14, p.y + 6]];
+            else if (direction2.y > 0) eyes = [[p.x + 6, p.y + 14], [p.x + 14, p.y + 14]];
+            eyes.forEach(([ex, ey]) => {
+              ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex, ey, 3, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(ex, ey, 1, 0, Math.PI * 2); ctx.fill();
+            });
+          } else {
+            const pad = i === snake2.length - 1 ? 2 : 0;
+            roundRect(p.x + pad, p.y + pad, BLOCK - pad * 2, BLOCK - pad * 2, 7, skin2.body, null);
+            roundRect(p.x + 3 + pad, p.y + 3 + pad, Math.max(4, BLOCK - 6 - pad * 2), Math.max(4, BLOCK - 6 - pad * 2), 5, skin2.accent, null);
+          }
+        });
+        ctx.font = "bold 11px Inter, Arial";
+        ctx.fillStyle = "#ff88c2";
+        ctx.textAlign = "center";
+        ctx.fillText(p2Name, snake2[0].x + BLOCK / 2, Math.max(48, snake2[0].y - 7));
+      }
+
+      // Particles & floating texts
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.life -= 0.045;
+        if (p.life <= 0) particles.splice(i, 1);
+        else {
+          ctx.globalAlpha = p.life;
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, p.size * p.life), 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+      }
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 0.9; ft.life -= 0.03;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+        else {
+          ctx.globalAlpha = ft.life;
+          ctx.font = "bold 14px Inter, Arial"; ctx.fillStyle = ft.color; ctx.textAlign = "center";
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      if (statusBanner && now < statusBannerUntil) {
+        ctx.font = "bold 22px Inter, Arial"; ctx.fillStyle = COLORS.yellow; ctx.textAlign = "center";
+        ctx.fillText(statusBanner, WIDTH / 2, 64);
+      }
+
+      if (gameMode === "multi" && !gameOver) {
+        if (emote1Text && now < emote1Until && snake.length > 0) {
+          roundRect(snake[0].x - 24, Math.max(44, snake[0].y - 34), 68, 20, 8, "#ffffff", "#000000", 1);
+          ctx.font = "bold 11px Inter, Arial"; ctx.fillStyle = "#000"; ctx.textAlign = "center";
+          ctx.fillText(emote1Text, snake[0].x + 10, Math.max(54, snake[0].y - 23));
+        }
+        if (emote2Text && now < emote2Until && snake2.length > 0) {
+          roundRect(snake2[0].x - 24, Math.max(44, snake2[0].y - 34), 68, 20, 8, "#ff88c2", "#000000", 1);
+          ctx.font = "bold 11px Inter, Arial"; ctx.fillStyle = "#000"; ctx.textAlign = "center";
+          ctx.fillText(emote2Text, snake2[0].x + 10, Math.max(54, snake2[0].y - 23));
+        }
+        // Quick 1-tap Emote Bar at bottom
+        const emotes = ["GG!", "Nice!", "Watch out!", "Haha!"];
+        emotes.forEach((em, ei) => {
+          drawButton(`em_${ei}`, em, 12 + ei * 78, HEIGHT - 32, 72, 24, "#242e3e", "bold 11px Inter, Arial", COLORS.gray, true, () => sendEmote(em));
+        });
+      }
+
+      if (isPaused && !gameOver) {
+        ctx.fillStyle = "rgba(0,0,0,0.72)";
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        roundRect(145, 115, 310, 250, 18, themeCardBg(), themeCardBorder(true), 2);
+        ctx.font = "bold 34px Inter, Arial"; ctx.fillStyle = COLORS.yellow; ctx.textAlign = "center";
+        ctx.fillText("PAUSED", WIDTH / 2, 160);
+        drawButton("p_res", "RESUME", 185, 195, 230, 44, COLORS.blue, "bold 17px Inter, Arial", COLORS.white, true, () => { isPaused = false; });
+        drawButton("p_rst", "RESTART", 185, 250, 230, 44, COLORS.goldBtn, "bold 17px Inter, Arial", COLORS.white, true, () => { startGame(gameMode); });
+        drawButton("p_lob", "BACK TO LOBBY", 185, 305, 230, 44, COLORS.darkGreen, "bold 17px Inter, Arial", COLORS.white, true, () => { cleanupPeer(); state = "lobby"; });
+      }
+
+      if (gameOver) {
+        ctx.fillStyle = "rgba(0,0,0,0.76)";
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        roundRect(130, 75, 340, 340, 18, themeCardBg(), themeCardBorder(xmasTheme), 2);
+        ctx.font = "bold 32px Inter, Arial"; ctx.fillStyle = gameMode === "multi" ? COLORS.yellow : COLORS.red; ctx.textAlign = "center";
+        ctx.fillText(gameMode === "multi" ? (multiWinner || "GAME OVER!") : "GAME OVER!", WIDTH / 2, 120);
+        ctx.font = "bold 20px Inter, Arial"; ctx.fillStyle = "#fff";
+        if (gameMode === "multi") {
+          ctx.fillText(`P1: ${score}   |   P2: ${score2}`, WIDTH / 2, 168);
+          ctx.font = "15px Inter, Arial"; ctx.fillStyle = COLORS.gray;
+          ctx.fillText("P1: WASD  •  P2: Arrow Keys", WIDTH / 2, 196);
+        } else {
+          ctx.fillText(`Final Score: ${score}`, WIDTH / 2, 165);
+          ctx.font = "16px Inter, Arial"; ctx.fillStyle = COLORS.yellow;
+          ctx.fillText(`Coins Earned: +${runCoins}  (Total: ${coins})`, WIDTH / 2, 196);
+        }
+
+        drawButton("go_res", gameMode === "multi" ? "REMATCH" : "RESTART", 175, 228, 250, 44, COLORS.blue, "bold 18px Inter, Arial", COLORS.white, true, () => {
+          if (onlineRole === "guest") return;
+          startGame(gameMode);
+          if (onlineRole === "host" && peerConn && peerConn.open) { try { peerConn.send({ type: "rematch" }); } catch (e) {} }
+        });
+        drawButton("go_shop", "COIN SHOP", 175, 285, 250, 44, COLORS.goldBtn, "bold 18px Inter, Arial", COLORS.white, true, () => { state = "shop"; });
+        drawButton("go_lob", "BACK TO LOBBY", 175, 342, 250, 44, COLORS.darkGreen, "bold 18px Inter, Arial", COLORS.white, true, () => { cleanupPeer(); state = "lobby"; });
+      }
+    }
+
+    const cmdHistory = [];
+    let cmdHistIdx = -1;
+
+    function logConsole(msg, color = "#d8dee9") {
+      const logEl = document.getElementById("consoleLog");
+      const line = document.createElement("div");
+      line.style.color = color;
+      line.textContent = msg;
+      logEl.appendChild(line);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+
+
+    function findItemByQuery(query) {
+      const q = query.toLowerCase().replace(/_/g, " ").trim();
+      return SHOP_ITEMS.find(i =>
+        i.id.toLowerCase() === query.toLowerCase() ||
+        i.name.toLowerCase() === q ||
+        i.name.toLowerCase().includes(q)
+      );
+    }
+
+    function syncIfCurrent(targetKey) {
+      if (targetKey === currentUserKey) loadUserIntoGame(targetKey);
+    }
+
+    function runOpCommand(raw) {
+      const cmd = raw.trim();
+      if (!cmd) return;
+      if (!isOp()) {
+        logConsole("[Error] You do not have OP permissions!", "#ff3741");
+        return;
+      }
+      cmdHistory.unshift(cmd);
+      cmdHistIdx = -1;
+      logConsole("> " + cmd, "#a5acb9");
+
+      const rawParts = cmd.split(/\s+/);
+      const parts = rawParts.map(p => p.toLowerCase());
+      const root = parts[0];
+
+      if (root === "/help" || root === "help") {
+        logConsole("OP Server Commands:", "#ffd700");
+        logConsole("  /list", "#00cdeb");
+        logConsole("  /ban <username> [reason]", "#00cdeb");
+        logConsole("  /unban <username>", "#00cdeb");
+        logConsole("  /give coin <username> <amount>", "#00cdeb");
+        logConsole("  /take coin <username> <amount>", "#00cdeb");
+        logConsole("  /set coin <username> <amount>", "#00cdeb");
+        logConsole("  /give shop item <item_name|all> <username>", "#00cdeb");
+        logConsole("  /op <username>  |  /deop <username>", "#00cdeb");
+        logConsole("  /gamemode <god|normal>  |  /speed <slow|normal|fast>", "#00cdeb");
+        logConsole("  /reset <username>  |  /resetboard  |  /clear", "#00cdeb");
+      } else if (root === "/resetboard") {
+        Object.values(accounts).forEach(a => { a.highScore = 0; });
+        saveAccounts();
+        logConsole("[OP] Leaderboard scores reset!", "#ffd700");
+      } else if (root === "/clear") {
+        document.getElementById("consoleLog").innerHTML = "";
+      } else if (root === "/list") {
+        const keys = Object.keys(accounts);
+        logConsole(`Players (${keys.length}):`, "#ffd700");
+        keys.forEach(k => {
+          const a = accounts[k];
+          const tags = [a.role.toUpperCase(), a.banned ? "BANNED" : null].filter(Boolean).join(", ");
+          logConsole(`  ${a.displayName} | ${a.coins} coins | Best: ${a.highScore || 0} [${tags}]`, a.banned ? "#ff3741" : "#d8dee9");
+        });
+      } else if (root === "/ban" && parts[1]) {
+        const targetKey = parts[1];
+        const target = accounts[targetKey];
+        if (!target) { logConsole(`[Error] Player '${rawParts[1]}' not found.`, "#ff3741"); return; }
+        if (target.role === "owner") { logConsole("[Error] Cannot ban the Owner!", "#ff3741"); return; }
+        const reason = rawParts.slice(2).join(" ") || "Banned by Admin";
+        target.banned = true;
+        target.banReason = reason;
+        saveAccounts();
+        logConsole(`[OP] Banned ${target.displayName} (${reason})`, "#ff3741");
+        document.getElementById("consolePlayerCount").textContent = `Players: ${Object.keys(accounts).length}  |  Banned: ${Object.values(accounts).filter(a => a.banned).length}`;
+        adminMsg = `Banned ${target.displayName}`;
+        if (currentUserKey === targetKey) logoutUser();
+      } else if (root === "/unban" && parts[1]) {
+        const target = accounts[parts[1]];
+        if (!target) { logConsole(`[Error] Player '${rawParts[1]}' not found.`, "#ff3741"); return; }
+        target.banned = false;
+        target.banReason = "";
+        saveAccounts();
+        logConsole(`[OP] Unbanned ${target.displayName}`, "#00d250");
+        document.getElementById("consolePlayerCount").textContent = `Players: ${Object.keys(accounts).length}  |  Banned: ${Object.values(accounts).filter(a => a.banned).length}`;
+        adminMsg = `Unbanned ${target.displayName}`;
+      } else if (root === "/op" && parts[1]) {
+        const target = accounts[parts[1]];
+        if (!target) { logConsole(`[Error] Player '${rawParts[1]}' not found.`, "#ff3741"); return; }
+        if (target.role !== "owner") target.role = "op";
+        saveAccounts();
+        logConsole(`[OP] Made ${target.displayName} an OP/Admin`, "#ffd700");
+      } else if (root === "/deop" && parts[1]) {
+        const target = accounts[parts[1]];
+        if (!target) { logConsole(`[Error] Player '${rawParts[1]}' not found.`, "#ff3741"); return; }
+        if (target.role === "owner") { logConsole("[Error] Cannot de-op the Owner!", "#ff3741"); return; }
+        target.role = "player";
+        saveAccounts();
+        logConsole(`[OP] Removed OP from ${target.displayName}`, "#ffd700");
+      } else if (root === "/give" && (parts[1] === "coin" || parts[1] === "coins")) {
+        // /give coin <username> <amount>  OR  /give coin <amount>
+        let targetKey = currentUserKey, amtStr = parts[2];
+        if (parts.length >= 4) { targetKey = parts[2]; amtStr = parts[3]; }
+        const amt = parseInt(amtStr, 10);
+        const target = accounts[targetKey];
+        if (!target) { logConsole(`[Error] Player '${targetKey}' not found.`, "#ff3741"); return; }
+        if (isNaN(amt)) { logConsole("[Error] Usage: /give coin <username> <amount>", "#ff3741"); return; }
+        target.coins = Math.max(0, (target.coins || 0) + amt);
+        saveAccounts();
+        syncIfCurrent(targetKey);
+        playSound("buy");
+        logConsole(`[OP] Gave ${amt} coins to ${target.displayName} (Total: ${target.coins})`, "#00d250");
+        adminMsg = `Gave ${amt} coins to ${target.displayName}`;
+      } else if (root === "/take" && (parts[1] === "coin" || parts[1] === "coins")) {
+        const targetKey = parts[2], amt = parseInt(parts[3], 10);
+        const target = accounts[targetKey];
+        if (!target || isNaN(amt)) { logConsole("[Error] Usage: /take coin <username> <amount>", "#ff3741"); return; }
+        target.coins = Math.max(0, (target.coins || 0) - amt);
+        saveAccounts();
+        syncIfCurrent(targetKey);
+        playSound("eat");
+        logConsole(`[OP] Took ${amt} coins from ${target.displayName} (Total: ${target.coins})`, "#ffd700");
+      } else if (root === "/set" && (parts[1] === "coin" || parts[1] === "coins")) {
+        let targetKey = currentUserKey, amtStr = parts[2];
+        if (parts.length >= 4) { targetKey = parts[2]; amtStr = parts[3]; }
+        const amt = parseInt(amtStr, 10);
+        const target = accounts[targetKey];
+        if (!target || isNaN(amt)) { logConsole("[Error] Usage: /set coin <username> <amount>", "#ff3741"); return; }
+        target.coins = Math.max(0, amt);
+        saveAccounts();
+        syncIfCurrent(targetKey);
+        playSound("buy");
+        logConsole(`[OP] Set ${target.displayName}'s coins to ${target.coins}`, "#00d250");
+      } else if (root === "/give" && ((parts[1] === "shop" && parts[2] === "item") || parts[1] === "item")) {
+        // /give shop item <item_name_or_id...> <username>
+        const offset = (parts[1] === "shop" && parts[2] === "item") ? 3 : 2;
+        if (parts.length <= offset + 1) {
+          logConsole("[Error] Usage: /give shop item <item_name|all> <username>", "#ff3741");
+          return;
+        }
+        const targetKey = parts[parts.length - 1];
+        const itemQuery = rawParts.slice(offset, rawParts.length - 1).join(" ");
+        const target = accounts[targetKey];
+        if (!target) { logConsole(`[Error] Player '${rawParts[rawParts.length - 1]}' not found.`, "#ff3741"); return; }
+
+        if (itemQuery.toLowerCase() === "all") {
+          target.ownedItems = SHOP_ITEMS.map(i => i.id);
+          target.activePerks = SHOP_ITEMS.filter(i => i.category === "perk").map(i => i.id);
+          saveAccounts();
+          syncIfCurrent(targetKey);
+          playSound("bonus");
+          logConsole(`[OP] Gave ALL shop items to ${target.displayName}!`, "#00d250");
+          adminMsg = `Unlocked all for ${target.displayName}`;
+        } else {
+          const found = findItemByQuery(itemQuery);
+          if (!found) { logConsole(`[Error] Item '${itemQuery}' not found.`, "#ff3741"); return; }
+          const set = new Set(target.ownedItems || ["skin_classic"]);
+          set.add(found.id);
+          target.ownedItems = [...set];
+          if (found.category === "perk") {
+            const pSet = new Set(target.activePerks || []);
+            pSet.add(found.id);
+            target.activePerks = [...pSet];
+          }
+          saveAccounts();
+          syncIfCurrent(targetKey);
+          playSound("buy");
+          logConsole(`[OP] Gave '${found.name}' to ${target.displayName}!`, "#00d250");
+          adminMsg = `Gave ${found.name} to ${target.displayName}`;
+        }
+      } else if ((root === "/gamemode" || root === "/gm") && parts[1]) {
+        if (parts[1] === "god" || parts[1] === "creative" || parts[1] === "1") {
+          godMode = true; playSound("eat");
+          logConsole("[OP] Gamemode set to GOD MODE", "#ffd700");
+          adminMsg = "God Mode enabled";
+        } else if (parts[1] === "normal" || parts[1] === "survival" || parts[1] === "0") {
+          godMode = false; playSound("eat");
+          logConsole("[OP] Gamemode set to NORMAL", "#00d250");
+          adminMsg = "God Mode disabled";
+        } else {
+          logConsole("[Error] Usage: /gamemode <god|normal>", "#ff3741");
+        }
+      } else if (root === "/speed" && parts[1]) {
+        const sp = parts[1].charAt(0).toUpperCase() + parts[1].slice(1);
+        if (SPEED_VALUES[sp]) {
+          speedLevel = sp; playSound("eat");
+          logConsole(`[OP] Speed set to ${sp}`, "#00d250");
+        } else {
+          logConsole("[Error] Usage: /speed <slow|normal|fast>", "#ff3741");
+        }
+      } else if (root === "/reset") {
+        const targetKey = parts[1] || currentUserKey;
+        const target = accounts[targetKey];
+        if (!target) { logConsole(`[Error] Player '${targetKey}' not found.`, "#ff3741"); return; }
+        target.coins = 0;
+        target.ownedItems = ["skin_classic"];
+        target.equippedSkin = "skin_classic";
+        target.equippedTheme = "theme_classic";
+        target.activePerks = [];
+        saveAccounts();
+        syncIfCurrent(targetKey);
+        playSound("over");
+        logConsole(`[OP] Reset ${target.displayName}'s coins & shop.`, "#ffd700");
+      } else {
+        logConsole("[Error] Unknown command. Type /help", "#ff3741");
+      }
+    }
+
+    function openPinModal() {
+      document.getElementById("pinInput").value = "";
+      document.getElementById("pinErr").textContent = "";
+      document.getElementById("pinModal").classList.add("open");
+      setTimeout(() => document.getElementById("pinInput").focus(), 50);
+    }
+
+    function getCanvasCoords(clientX, clientY) {
+      const r = canvas.getBoundingClientRect();
+      return { x: (clientX - r.left) * (WIDTH / r.width), y: (clientY - r.top) * (HEIGHT / r.height) };
+    }
+
+    canvas.addEventListener("mousemove", e => { mousePos = getCanvasCoords(e.clientX, e.clientY); });
+    canvas.addEventListener("mousedown", e => { mouseDown = true; mousePos = getCanvasCoords(e.clientX, e.clientY); });
+    window.addEventListener("mouseup", () => { mouseDown = false; });
+    canvas.addEventListener("click", e => {
+      const pos = getCanvasCoords(e.clientX, e.clientY);
+      for (let i = hitAreas.length - 1; i >= 0; i--) {
+        const h = hitAreas[i];
+        if (pos.x >= h.x && pos.x <= h.x + h.w && pos.y >= h.y && pos.y <= h.y + h.h) {
+          playSound("click");
+          h.onClick();
+          break;
+        }
+      }
+    });
+
+    function setDir(dx, dy) {
+      if (state !== "game" || gameOver) return;
+      if (gameMode === "multi" && onlineRole === "guest") {
+        if (dx !== -direction2.x || dy !== -direction2.y) {
+          nextDirection2 = { x: dx, y: dy };
+          if (peerConn && peerConn.open) {
+            try { peerConn.send({ type: "dir", x: dx, y: dy }); } catch (e) {}
+          }
+        }
+        return;
+      }
+      if (dx !== -direction.x || dy !== -direction.y) nextDirection = { x: dx, y: dy };
+    }
+
+    window.addEventListener("keydown", e => {
+      if (document.getElementById("authModal").classList.contains("open")) return;
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "a" && state === "lobby" && isOp()) {
+        e.preventDefault();
+        openAdminConsole();
+        return;
+      }
+      if (state === "game" && !gameOver) {
+        if (e.key === " " || e.key.toLowerCase() === "p" || e.key === "Escape") {
+          e.preventDefault();
+          isPaused = !isPaused;
+          return;
+        }
+        if (gameMode === "multi" && ["1", "2", "3", "4"].includes(e.key)) {
+          const ems = ["GG!", "Nice!", "Watch out!", "Haha!"];
+          sendEmote(ems[Number(e.key) - 1]);
+          return;
+        }
+      }
+      if (isPaused) return;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key) && state === "game") e.preventDefault();
+      if (gameMode === "multi" && !onlineRole) {
+        const k = e.key.toLowerCase();
+        if (k === "w") setDir(0, -BLOCK);
+        else if (k === "s") setDir(0, BLOCK);
+        else if (k === "a") setDir(-BLOCK, 0);
+        else if (k === "d") setDir(BLOCK, 0);
+        else if (e.key === "ArrowUp" && direction2.y !== BLOCK) nextDirection2 = { x: 0, y: -BLOCK };
+        else if (e.key === "ArrowDown" && direction2.y !== -BLOCK) nextDirection2 = { x: 0, y: BLOCK };
+        else if (e.key === "ArrowLeft" && direction2.x !== BLOCK) nextDirection2 = { x: -BLOCK, y: 0 };
+        else if (e.key === "ArrowRight" && direction2.x !== -BLOCK) nextDirection2 = { x: BLOCK, y: 0 };
+      } else {
+        const k = e.key.toLowerCase();
+        if (e.key === "ArrowUp" || k === "w") setDir(0, -BLOCK);
+        else if (e.key === "ArrowDown" || k === "s") setDir(0, BLOCK);
+        else if (e.key === "ArrowLeft" || k === "a") setDir(-BLOCK, 0);
+        else if (e.key === "ArrowRight" || k === "d") setDir(BLOCK, 0);
+      }
+    });
+
+    // Touch swipe & D-pad
+    let touchStart = null;
+    canvas.addEventListener("touchstart", e => {
+      if (e.touches.length === 1) touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    canvas.addEventListener("touchend", e => {
+      if (!touchStart || state !== "game") return;
+      const dx = e.changedTouches[0].clientX - touchStart.x;
+      const dy = e.changedTouches[0].clientY - touchStart.y;
+      if (Math.abs(dx) > 22 || Math.abs(dy) > 22) {
+        if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? BLOCK : -BLOCK, 0);
+        else setDir(0, dy > 0 ? BLOCK : -BLOCK);
+      }
+      touchStart = null;
+    });
+
+    document.querySelectorAll(".btn-ui, .btn-link, .dpad button").forEach(el => {
+      el.addEventListener("click", () => playSound("click"));
+    });
+
+    document.getElementById("btnUp").addEventListener("click", () => setDir(0, -BLOCK));
+    document.getElementById("btnDown").addEventListener("click", () => setDir(0, BLOCK));
+    document.getElementById("btnLeft").addEventListener("click", () => setDir(-BLOCK, 0));
+    document.getElementById("btnRight").addEventListener("click", () => setDir(BLOCK, 0));
+
+    document.getElementById("ytCloseBtn").addEventListener("click", () => document.getElementById("ytModal").classList.remove("open"));
+
+    function handleAuth(mode) {
+      const rawUser = document.getElementById("authUser").value.trim();
+      const pass = document.getElementById("authPass").value;
+      const errEl = document.getElementById("authErr");
+      if (!rawUser || !pass) { errEl.textContent = "Enter username and password!"; return; }
+      const key = rawUser.toLowerCase();
+      if (mode === "register") {
+        if (accounts[key]) { errEl.textContent = "Username already taken!"; return; }
+        accounts[key] = {
+          displayName: rawUser,
+          password: pass,
+          role: "player",
+          banned: false,
+          banReason: "",
+          coins: 0,
+          ownedItems: ["skin_classic"],
+          equippedSkin: "skin_classic",
+          equippedTheme: "theme_classic",
+          activePerks: [],
+          highScore: 0
+        };
+        saveAccounts();
+        loadUserIntoGame(key);
+        document.getElementById("authModal").classList.remove("open");
+      } else {
+        const acc = accounts[key];
+        if (!acc || acc.password !== pass) { errEl.textContent = "Wrong username or password!"; return; }
+        if (acc.banned) { errEl.textContent = "Banned: " + (acc.banReason || "By Admin"); return; }
+        loadUserIntoGame(key);
+        document.getElementById("authModal").classList.remove("open");
+      }
+    }
+    document.getElementById("loginBtn").addEventListener("click", () => handleAuth("login"));
+    document.getElementById("registerBtn").addEventListener("click", () => handleAuth("register"));
+    document.getElementById("authPass").addEventListener("keydown", e => { if (e.key === "Enter") handleAuth("login"); });
+    document.getElementById("pinCancelBtn").addEventListener("click", () => document.getElementById("pinModal").classList.remove("open"));
+    const tryUnlock = () => {
+      if (document.getElementById("pinInput").value === ADMIN_PIN) {
+        document.getElementById("pinModal").classList.remove("open");
+        adminMsg = "";
+        state = "admin";
+      } else {
+        document.getElementById("pinErr").textContent = "Incorrect PIN!";
+        document.getElementById("pinInput").value = "";
+      }
+    };
+    document.getElementById("pinUnlockBtn").addEventListener("click", tryUnlock);
+    document.getElementById("pinInput").addEventListener("keydown", e => { if (e.key === "Enter") tryUnlock(); });
+
+    document.getElementById("adminBackBtn").addEventListener("click", closeAdminConsole);
+    document.getElementById("ytOpenLink").addEventListener("click", (e) => {
+      const url = "https://www.youtube.com/@VoxyShortZ";
+      const win = window.open(url, "_blank", "noopener,noreferrer");
+      if (!win) {
+        document.getElementById("ytOpenHint").textContent = "Popup blocked here — use COPY LINK or open in browser.";
+      } else {
+        e.preventDefault();
+        document.getElementById("ytOpenHint").textContent = "";
+      }
+    });
+    document.getElementById("ytCopyBtn").addEventListener("click", () => {
+      const url = "https://www.youtube.com/@VoxyShortZ";
+      const btn = document.getElementById("ytCopyBtn");
+      const done = () => {
+        btn.textContent = "COPIED!";
+        setTimeout(() => { btn.textContent = "COPY LINK"; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(() => {
+          const ta = document.createElement("textarea");
+          ta.value = url;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          document.body.removeChild(ta);
+          done();
+        });
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    document.getElementById("cmdInput").addEventListener("keydown", e => {
+      const inp = e.target;
+      if (e.key === "Enter") {
+        runOpCommand(inp.value);
+        inp.value = "";
+      } else if (e.key === "ArrowUp" && cmdHistory.length > 0) {
+        e.preventDefault();
+        cmdHistIdx = Math.min(cmdHistory.length - 1, cmdHistIdx + 1);
+        inp.value = cmdHistory[cmdHistIdx];
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        cmdHistIdx = Math.max(-1, cmdHistIdx - 1);
+        inp.value = cmdHistIdx >= 0 ? cmdHistory[cmdHistIdx] : "";
+      } else if (e.key === "Escape") {
+        closeAdminConsole();
+      }
+    });
+
+    function cleanupPeer() {
+      onlineRole = null;
+      if (peerConn) { try { peerConn.close(); } catch (e) {} peerConn = null; }
+      if (peerObj) { try { peerObj.destroy(); } catch (e) {} peerObj = null; }
+    }
+
+    let spVsBot = false;
+    function syncSpModeButtons() {
+      const soloBtn = document.getElementById("spSoloModeBtn");
+      const botBtn = document.getElementById("spBotModeBtn");
+      soloBtn.style.background = !spVsBot ? "#2d76f0" : "#373e52";
+      botBtn.style.background = spVsBot ? "#c38c0f" : "#373e52";
+    }
+    document.getElementById("spSoloModeBtn").addEventListener("click", () => { spVsBot = false; syncSpModeButtons(); });
+    document.getElementById("spBotModeBtn").addEventListener("click", () => { spVsBot = true; syncSpModeButtons(); });
+
+    function openMapModal() {
+      syncSpModeButtons();
+      document.getElementById("mapModal").classList.add("open");
+    }
+
+    document.getElementById("mapCloseBtn").addEventListener("click", () => {
+      document.getElementById("mapModal").classList.remove("open");
+    });
+    document.querySelectorAll(".sp-map-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedMap = btn.dataset.map;
+        document.getElementById("mapModal").classList.remove("open");
+        cleanupPeer();
+        vsBot = spVsBot;
+        startGame(spVsBot ? "multi" : "single");
+        state = "game";
+      });
+    });
+
+    function syncMultiMapButtons() {
+      document.querySelectorAll(".multi-map-btn").forEach(btn => {
+        const active = btn.dataset.map === selectedMap;
+        btn.style.background = active ? "#2d76f0" : "#373e52";
+        btn.style.borderColor = active ? "#00cdeb" : "#ffffff";
+      });
+    }
+    document.querySelectorAll(".multi-map-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedMap = btn.dataset.map;
+        syncMultiMapButtons();
+      });
+    });
+
+    function openMultiModal() {
+      syncMultiMapButtons();
+      cleanupPeer();
+      document.getElementById("multiChoiceView").style.display = "flex";
+      document.getElementById("multiWaitView").style.display = "none";
+      document.getElementById("joinCodeInput").value = "";
+      document.getElementById("multiModal").classList.add("open");
+    }
+
+    function setupConnHandlers(conn, role) {
+      peerConn = conn;
+      conn.on("data", data => {
+        if (!data || typeof data !== "object") return;
+        if (role === "host" && data.type === "hello" && data.name) {
+          p2Name = String(data.name).slice(0, 16);
+        } else if (role === "host" && data.type === "dir") {
+          if (data.x !== -direction2.x || data.y !== -direction2.y) {
+            nextDirection2 = { x: data.x, y: data.y };
+          }
+        } else if (role === "guest" && data.type === "state") {
+          snake = data.snake; snake2 = data.snake2;
+          direction = data.direction; direction2 = data.direction2;
+          redFood = data.redFood; yellowFood = data.yellowFood;
+          score = data.score; score2 = data.score2;
+          if (typeof data.hp1 === "number") hp1 = data.hp1;
+          if (typeof data.hp2 === "number") hp2 = data.hp2;
+          if (data.p2Name) p2Name = data.p2Name;
+          if ("powerUp" in data) powerUp = data.powerUp;
+          if (data.selectedMap) selectedMap = data.selectedMap;
+          if (Array.isArray(data.obstacles)) obstacles = data.obstacles;
+          invuln1Until = data.invuln1 ? performance.now() + 200 : 0;
+          invuln2Until = data.invuln2 ? performance.now() + 200 : 0;
+          if (data.gameOver && !gameOver) playSound("over");
+          gameOver = data.gameOver; multiWinner = data.multiWinner;
+        } else if (role === "guest" && data.type === "rematch") {
+          startGame("multi");
+        } else if (data.type === "emote" && data.text) {
+          if (role === "host") { emote2Text = data.text; emote2Until = performance.now() + 2200; }
+          else { emote1Text = data.text; emote1Until = performance.now() + 2200; }
+        }
+      });
+      conn.on("close", () => {
+        if (state === "game" && onlineRole) {
+          multiWinner = "OPPONENT DISCONNECTED";
+          gameOver = true;
+        }
+      });
+    }
+
+    document.getElementById("multiCloseBtn").addEventListener("click", () => {
+      cleanupPeer();
+      document.getElementById("multiModal").classList.remove("open");
+    });
+    document.getElementById("cancelOnlineBtn").addEventListener("click", () => {
+      cleanupPeer();
+      document.getElementById("multiModal").classList.remove("open");
+    });
+    function sendEmote(text) {
+      const now = performance.now();
+      if (onlineRole === "guest") {
+        emote2Text = text; emote2Until = now + 2200;
+        if (peerConn && peerConn.open) { try { peerConn.send({ type: "emote", text }); } catch (e) {} }
+      } else {
+        emote1Text = text; emote1Until = now + 2200;
+        if (onlineRole === "host" && peerConn && peerConn.open) { try { peerConn.send({ type: "emote", text }); } catch (e) {} }
+      }
+    }
+
+    document.getElementById("local2pBtn").addEventListener("click", () => {
+      cleanupPeer();
+      vsBot = false;
+      document.getElementById("multiModal").classList.remove("open");
+      startGame("multi");
+      state = "game";
+    });
+
+    document.getElementById("hostOnlineBtn").addEventListener("click", () => {
+      document.getElementById("multiChoiceView").style.display = "none";
+      document.getElementById("multiWaitView").style.display = "block";
+      const code = "VOXY-" + Math.floor(1000 + Math.random() * 9000);
+      document.getElementById("roomCodeDisplay").textContent = code;
+      const st = document.getElementById("onlineStatus");
+      if (typeof Peer === "undefined") {
+        st.textContent = "Online service unavailable. Use Local 2P instead.";
+        return;
+      }
+      st.textContent = "Waiting for Player 2 to join...";
+      try {
+        peerObj = new Peer(code);
+        peerObj.on("connection", conn => {
+          onlineRole = "host";
+          setupConnHandlers(conn, "host");
+          conn.on("open", () => {
+            const myName = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "Player 2";
+            try { conn.send({ type: "hello", name: myName }); } catch (e) {}
+            document.getElementById("multiModal").classList.remove("open");
+            startGame("multi");
+            state = "game";
+          });
+        });
+        peerObj.on("error", () => { st.textContent = "Connection error. Try again or use Local 2P."; });
+      } catch (e) {
+        st.textContent = "Could not start online room.";
+      }
+    });
+
+    document.getElementById("joinOnlineBtn").addEventListener("click", () => {
+      const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
+      if (!code) return;
+      document.getElementById("multiChoiceView").style.display = "none";
+      document.getElementById("multiWaitView").style.display = "block";
+      document.getElementById("roomCodeDisplay").textContent = code;
+      const st = document.getElementById("onlineStatus");
+      if (typeof Peer === "undefined") {
+        st.textContent = "Online service unavailable. Use Local 2P instead.";
+        return;
+      }
+      st.textContent = "Joining room...";
+      try {
+        peerObj = new Peer();
+        peerObj.on("open", () => {
+          const conn = peerObj.connect(code);
+          onlineRole = "guest";
+          setupConnHandlers(conn, "guest");
+          conn.on("open", () => {
+            document.getElementById("multiModal").classList.remove("open");
+            startGame("multi");
+            state = "game";
+          });
+        });
+        peerObj.on("error", () => { st.textContent = "Room not found or connection failed."; });
+      } catch (e) {
+        st.textContent = "Could not join room.";
+      }
+    });
+
+    document.getElementById("copyRoomBtn").addEventListener("click", () => {
+      const code = document.getElementById("roomCodeDisplay").textContent;
+      const btn = document.getElementById("copyRoomBtn");
+      const done = () => { btn.textContent = "COPIED!"; setTimeout(() => { btn.textContent = "COPY CODE"; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done).catch(() => done());
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = code; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta); done();
+      }
+    });
+
+    function loop(now) {
+      hitAreas = [];
+      if (!currentUserKey) drawMenuBg();
+      else if (state === "lobby") drawLobby(now);
+      else if (state === "shop") drawShop();
+      else if (state === "settings") drawSettings();
+      else if (state === "leaderboard") drawLeaderboard();
+      else if (state === "quests") drawQuests();
+      else if (state === "badges") drawBadges();
+      else if (state === "instructions") drawInstructions(now);
+      else if (state === "admin") {}
+      else if (state === "game") {
+        if (!gameOver && !isPaused && now - lastMove >= SPEED_VALUES[speedLevel]) {
+          moveSnake(now);
+          lastMove = now;
+        }
+        drawGame(now);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    window.onload = () => requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
