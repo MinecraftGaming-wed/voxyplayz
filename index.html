@@ -491,6 +491,7 @@
     let hp2 = 3;
     let invuln1Until = 0;
     let invuln2Until = 0;
+    let p1HostName = "Player 1";
     let p2Name = "Player 2";
     let multiWinner = "";
     let isPaused = false;
@@ -952,7 +953,6 @@
       floatingTexts = [];
       multiWinner = "";
       if (gameMode === "multi") {
-        if (onlineRole === "guest") return;
         snake = [{ x: 120, y: 220 }, { x: 100, y: 220 }, { x: 80, y: 220 }];
         direction = { x: BLOCK, y: 0 };
         nextDirection = { x: BLOCK, y: 0 };
@@ -1858,7 +1858,7 @@
 
       ctx.font = "bold 16px Inter, Arial"; ctx.textBaseline = "middle";
       if (gameMode === "multi") {
-        const p1Name = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "P1";
+        const p1Name = (onlineRole === "guest") ? p1HostName : ((currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "P1");
         const hearts1 = "♥".repeat(Math.max(0, hp1)) + "♡".repeat(Math.max(0, 3 - hp1));
         const hearts2 = "♥".repeat(Math.max(0, hp2)) + "♡".repeat(Math.max(0, 3 - hp2));
 
@@ -1972,7 +1972,7 @@
         ctx.fillStyle = COLORS.green;
         ctx.beginPath(); ctx.ellipse(pos.x + 14, pos.y + 3 + bob, 4, 2.5, 0, 0, Math.PI * 2); ctx.fill();
       };
-      drawApple(redFood, COLORS.red, false);
+      if (redFood) drawApple(redFood, COLORS.red, false);
       if (yellowFood) drawApple(yellowFood, COLORS.yellow, true);
 
       // Draw snake
@@ -2000,7 +2000,7 @@
 
       }
       if (snake.length > 0) {
-        const s1Name = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "Player 1";
+        const s1Name = (gameMode === "multi" && onlineRole === "guest") ? p1HostName : ((currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "Player 1");
         ctx.font = "bold 11px Inter, Arial";
         ctx.fillStyle = "#ffffff";
         ctx.textAlign = "center";
@@ -2605,8 +2605,9 @@
       peerConn = conn;
       conn.on("data", data => {
         if (!data || typeof data !== "object") return;
-        if (role === "host" && data.type === "hello" && data.name) {
-          p2Name = String(data.name).slice(0, 16);
+        if (data.type === "hello" && data.name) {
+          if (role === "host") p2Name = String(data.name).slice(0, 16);
+          else p1HostName = String(data.name).slice(0, 16);
         } else if (role === "host" && data.type === "dir") {
           if (data.x !== -direction2.x || data.y !== -direction2.y) {
             nextDirection2 = { x: data.x, y: data.y };
@@ -2618,6 +2619,7 @@
           score = data.score; score2 = data.score2;
           if (typeof data.hp1 === "number") hp1 = data.hp1;
           if (typeof data.hp2 === "number") hp2 = data.hp2;
+          if (data.p1Name) p1HostName = data.p1Name;
           if (data.p2Name) p2Name = data.p2Name;
           if ("powerUp" in data) powerUp = data.powerUp;
           if (data.selectedMap) selectedMap = data.selectedMap;
@@ -2680,16 +2682,22 @@
       }
       st.textContent = "Waiting for Player 2 to join...";
       try {
-        peerObj = new Peer(code);
+        const peerCfg = { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] } };
+        peerObj = new Peer(code, peerCfg);
         peerObj.on("connection", conn => {
           onlineRole = "host";
+          vsBot = false;
           setupConnHandlers(conn, "host");
           conn.on("open", () => {
-            const myName = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "Player 2";
-            try { conn.send({ type: "hello", name: myName }); } catch (e) {}
+            const myName = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "Player 1";
+            p1HostName = myName;
             document.getElementById("multiModal").classList.remove("open");
             startGame("multi");
             state = "game";
+            try {
+              conn.send({ type: "hello", name: myName });
+              conn.send({ type: "state", snake, snake2, direction, direction2, redFood, yellowFood, score, score2, hp1, hp2, invuln1: false, invuln2: false, powerUp, selectedMap, obstacles, p1Name: myName, p2Name, gameOver: false, multiWinner: "" });
+            } catch (e) {}
           });
         });
         peerObj.on("error", () => { st.textContent = "Connection error. Try again or use Local 2P."; });
@@ -2711,12 +2719,17 @@
       }
       st.textContent = "Joining room...";
       try {
-        peerObj = new Peer();
+        const peerCfg = { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] } };
+        peerObj = new Peer(peerCfg);
         peerObj.on("open", () => {
-          const conn = peerObj.connect(code);
+          const conn = peerObj.connect(code, { reliable: true });
           onlineRole = "guest";
+          vsBot = false;
           setupConnHandlers(conn, "guest");
           conn.on("open", () => {
+            const myName = (currentUserKey && accounts[currentUserKey]) ? accounts[currentUserKey].displayName : "Player 2";
+            p2Name = myName;
+            try { conn.send({ type: "hello", name: myName }); } catch (e) {}
             document.getElementById("multiModal").classList.remove("open");
             startGame("multi");
             state = "game";
